@@ -3,8 +3,10 @@
 import importlib
 import inspect
 import linecache
+from collections.abc import Callable
 from dataclasses import fields
 from pathlib import Path
+from typing import cast
 
 import pytest
 from source_check import assert_source_is_equation_call
@@ -57,8 +59,9 @@ def test_source_is_not_an_init_argument() -> None:
     init_names = {f.name for f in fields(Equation) if f.init}
     assert "source" not in init_names
     assert {"id", "name", "latex", "description", "history", "citations", "concepts", "year"} == init_names
+    constructor = cast(Callable[..., Equation], Equation)  # Exercise an invalid call at runtime.
     with pytest.raises(TypeError):
-        Equation(  # type: ignore[call-arg]
+        constructor(
             id="test.bad",
             name="Bad",
             latex="x",

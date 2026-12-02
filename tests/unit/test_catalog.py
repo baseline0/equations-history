@@ -111,7 +111,7 @@ def test_cli_lists_biochemistry_from_the_catalog() -> None:
 # Boundary checks. Each sample is rejected by the Python loader and by the contract schema.
 
 BAD_CATALOGS: dict[str, Callable[[dict[str, object]], None]] = {
-    "missing field": lambda f: f.pop("units"),
+    "missing field": lambda f: f.__delitem__("units"),
     "unexpected field": lambda f: f.update(verified=True),
     "zero source_line": lambda f: f.update(source_line=0),
     "string source_line": lambda f: f.update(source_line="32"),

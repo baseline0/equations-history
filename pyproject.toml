@@ -67,6 +67,7 @@ argparse = {msg = "Use typer for CLIs: argparse is banned so every fleet CLI sha
 typeCheckingMode = "standard"
 pythonVersion = "3.13"
 include = ["src", "tests"]
+extraPaths = ["vendor/tool_publish"]
 pythonPlatform = "All"
 exclude = ["**/__pycache__", ".git", ".ruff_cache", ".mypy_cache", ".pytest_cache", ".tox", ".venv", "build", "dist"]
 

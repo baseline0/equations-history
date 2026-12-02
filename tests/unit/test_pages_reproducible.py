@@ -58,6 +58,7 @@ def test_approve_all_reviews_every_record_against_its_current_bytes(tmp_path: Pa
     import importlib.util
 
     spec = importlib.util.spec_from_file_location("formula_pages_cli", REPO_ROOT / "scripts" / "formula_pages_cli.py")
+    assert spec is not None and spec.loader is not None
     cli = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(cli)
 
