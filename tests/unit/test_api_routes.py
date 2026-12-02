@@ -51,3 +51,19 @@ def test_the_response_carries_the_year_placeholder() -> None:
 
     assert "year" in body
     assert body["year"] is None
+
+
+@pytest.mark.parametrize(
+    ("topic", "key", "year"),
+    [
+        ("entropy", "entropy", 1948),
+        ("autoencoder", "vae_elbo", 2013),
+        ("bert", "scaled_dot_product_attention", 2017),
+        ("bert", "masked_language_modeling_loss", 2018),
+    ],
+)
+def test_timeline_milestones_report_the_same_year_in_list_and_detail(topic: str, key: str, year: int) -> None:
+    url = f"/api/equations/{topic}"
+
+    assert client.get(url).json()[key]["year"] == year
+    assert client.get(f"{url}/{key}").json()["year"] == year

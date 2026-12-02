@@ -141,6 +141,7 @@ class AutoencoderEquations:
         """
         return Equation(
             id="autoencoders.vae_elbo",
+            year=2013,
             name="VAE ELBO (Evidence Lower Bound)",
             latex=(
                 r"\text{ELBO}(x) = \mathbb{E}_{q_\phi(z|x)}\big[\log p_\theta(x|z)\big] "

@@ -36,6 +36,7 @@ class BERTEquations:
         """
         return Equation(
             id="bert.scaled_dot_product_attention",
+            year=2017,
             name="Scaled Dot-Product Attention",
             latex=r"\text{Attention}(Q, K, V) = \text{softmax}\left(\frac{QK^\top}{\sqrt{d_k}}\right)V",
             description=(
@@ -135,6 +136,7 @@ class BERTEquations:
         """
         return Equation(
             id="bert.masked_language_modeling_loss",
+            year=2018,
             name="Masked Language Modeling (MLM) Loss",
             latex=r"\mathcal{L}_\text{MLM} = -\sum_{t \in \text{masked}} \log P(x_t \mid x_{\setminus t}; \theta)",
             description=(

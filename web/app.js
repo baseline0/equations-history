@@ -3,10 +3,13 @@
  * Terminal-inspired navigation with equation display and visualizations
  */
 
-const API_BASE = 'http://localhost:8000/api';
+const API_BASE = '/api';
 
 // State
 const state = {
+    view: 'browse',
+    timelineOrigin: null,
+    loading: true,
     currentTopic: null,
     currentEquation: null,
     topics: ['autoencoder', 'bert', 'optimizers', 'regularization', 'loss-functions', 'diffusion', 'entropy', 'quantum', 'biochemistry'],
@@ -32,16 +35,148 @@ const topicNames = {
  * Fetch equations from API
  */
 async function fetchEquations() {
-    try {
-        for (const topic of state.topics) {
-            const response = await fetch(`${API_BASE}/equations/${topic}`);
-            if (response.ok) {
-                state.equations[topic] = await response.json();
+    await Promise.allSettled(state.topics.map(async topic => {
+        const response = await fetch(`${API_BASE}/equations/${topic}`);
+        if (!response.ok) throw new Error(`Could not load ${topic}: ${response.status}`);
+        state.equations[topic] = await response.json();
+    }));
+    state.loading = false;
+}
+
+function timelineGroups(equations, topics) {
+    const years = new Map();
+    const undated = [];
+    for (const topic of topics) {
+        for (const [key, equation] of Object.entries(equations[topic] || {})) {
+            const entry = { topic, key, name: equation.name };
+            if (!Number.isInteger(equation.year)) {
+                undated.push(entry);
+            } else {
+                if (!years.has(equation.year)) years.set(equation.year, []);
+                years.get(equation.year).push(entry);
             }
         }
-    } catch (error) {
-        console.error('Failed to fetch equations:', error);
     }
+    return { dated: [...years].sort(([a], [b]) => a - b), undated };
+}
+
+function setView(view, { returnToEntry = false } = {}) {
+    state.view = view;
+    const isTimeline = view === 'timeline';
+    document.querySelector('#timeline').hidden = !isTimeline;
+    document.querySelector('#equation-view').hidden = isTimeline;
+    document.querySelector('.sidebar').hidden = isTimeline;
+    document.querySelector('.main').classList.toggle('timeline-mode', isTimeline);
+    document.querySelector('#browse-view').setAttribute('aria-pressed', String(!isTimeline));
+    document.querySelector('#timeline-view').setAttribute('aria-pressed', String(isTimeline));
+    document.querySelector('#back-to-timeline').hidden = !state.timelineOrigin;
+
+    if (isTimeline) {
+        renderTimeline();
+        if (returnToEntry) {
+            const { topic, key } = state.timelineOrigin;
+            const entry = [...document.querySelectorAll('.timeline-entry')]
+                .find(button => button.dataset.topic === topic && button.dataset.equation === key);
+            (entry || document.querySelector('#timeline-topic')).focus();
+        }
+    }
+}
+
+function renderTimeline() {
+    const filter = document.querySelector('#timeline-topic').value;
+    const summary = document.querySelector('#timeline-summary');
+    const list = document.querySelector('#timeline-entries');
+    const overview = document.querySelector('#timeline-overview');
+    const chart = document.querySelector('#timeline-chart');
+    list.replaceChildren();
+
+    if (state.loading) return;
+    const topics = filter ? [filter] : state.topics;
+    const { dated, undated } = timelineGroups(state.equations, topics);
+    const unavailable = topics.filter(topic => !Object.hasOwn(state.equations, topic));
+    const count = dated.reduce((total, [, entries]) => total + entries.length, 0) + undated.length;
+    summary.textContent = count
+        ? `${count} ${count === 1 ? 'equation' : 'equations'} · ${count - undated.length} dated · ${undated.length} undated`
+        : unavailable.length ? 'No equations could be loaded for this selection.' : 'No equations match this topic.';
+    if (count && unavailable.length) {
+        summary.textContent += ` · ${unavailable.length} ${unavailable.length === 1 ? 'topic' : 'topics'} could not be loaded`;
+    }
+
+    function addGroup(label, entries, year) {
+        const section = document.createElement('section');
+        section.className = 'timeline-group';
+        const heading = document.createElement('h3');
+        heading.textContent = label;
+        section.appendChild(heading);
+        const items = document.createElement('ul');
+        entries.forEach(({ topic, key, name }) => {
+            const item = document.createElement('li');
+            const button = document.createElement('button');
+            button.className = 'timeline-entry';
+            button.type = 'button';
+            button.dataset.topic = topic;
+            button.dataset.equation = key;
+            const title = document.createElement('strong');
+            title.textContent = name;
+            const category = document.createElement('span');
+            category.textContent = topicNames[topic];
+            button.append(title, category);
+            button.addEventListener('click', () => {
+                state.timelineOrigin = { topic, key };
+                setView('browse');
+                selectTopic(topic, key);
+                document.querySelector('#equation-detail h2').focus();
+            });
+            item.appendChild(button);
+            items.appendChild(item);
+        });
+        if (year !== undefined) section.dataset.year = year;
+        section.appendChild(items);
+        list.appendChild(section);
+    }
+
+    dated.forEach(([year, entries]) => addGroup(year, entries, year));
+    if (undated.length) addGroup('Undated', undated);
+    overview.hidden = !dated.length || !window.Plotly;
+    if (!overview.hidden) {
+        const years = dated.map(([year]) => String(year));
+        drawPlot(chart, theme => ({
+            data: [{
+                type: 'scatter', mode: 'markers', x: years,
+                y: dated.map(([, entries]) => entries.length),
+                marker: { color: theme.accent, size: 14 },
+                hovertemplate: '%{x}: %{y} dated<extra></extra>',
+            }],
+            layout: {
+                xaxis: { type: 'category', tickangle: 0, fixedrange: true },
+                yaxis: { title: 'Equations', dtick: 1, rangemode: 'tozero', fixedrange: true },
+                uirevision: filter,
+            },
+        }), ({ points }) => {
+            const entry = list.querySelector(`[data-year="${points[0]?.x}"] .timeline-entry`);
+            entry?.focus();
+        });
+    }
+}
+
+function setupTimeline() {
+    const filter = document.querySelector('#timeline-topic');
+    state.topics.forEach(topic => filter.add(new Option(topicNames[topic], topic)));
+    filter.addEventListener('change', renderTimeline);
+    document.querySelector('#browse-view').addEventListener('click', () => setView('browse'));
+    document.querySelector('#timeline-view').addEventListener('click', () => setView('timeline'));
+    document.querySelector('#back-to-timeline').addEventListener('click', () => {
+        setView('timeline', { returnToEntry: true });
+    });
+    document.querySelector('#timeline-entries').addEventListener('keydown', event => {
+        const entries = [...document.querySelectorAll('.timeline-entry')];
+        const current = entries.indexOf(event.target);
+        if (current < 0) return;
+        const next = { ArrowDown: current + 1, ArrowUp: current - 1, Home: 0, End: entries.length - 1 }[event.key];
+        if (next === undefined) return;
+        event.preventDefault();
+        entries[Math.max(0, Math.min(next, entries.length - 1))].focus();
+    });
 }
 
 /**
@@ -105,18 +240,24 @@ function renderEquations() {
 /**
  * Select topic
  */
-function selectTopic(topic) {
+function selectTopic(topic, key) {
+    const restoreFocus = document.activeElement?.matches('.topic-btn, #equation-list button');
     state.currentTopic = topic;
     state.selectedEquationIdx = 0;
     state.selectedTopicIdx = state.topics.indexOf(topic);
 
     renderTopics();
-    renderEquations();
+    if (restoreFocus) document.querySelector('.topic-btn.active')?.focus();
 
     // Auto-select first equation
     const equations = Object.keys(state.equations[topic] || {});
     if (equations.length > 0) {
-        selectEquation(equations[0]);
+        selectEquation(key ?? equations[0]);
+    } else {
+        state.currentEquation = null;
+        renderEquations();
+        displayVisualization(null);
+        document.querySelector('#equation-detail').textContent = 'No equations could be loaded for this topic.';
     }
 }
 
@@ -134,7 +275,9 @@ function selectEquation(key) {
     if (equationIdx !== -1) {
         state.currentEquation = key;
         state.selectedEquationIdx = equationIdx;
+        const restoreFocus = document.activeElement?.matches('.equation-btn');
         renderEquations();
+        if (restoreFocus) document.querySelector('.equation-btn.active')?.focus();
         displayEquation(key);
     }
 }
@@ -142,13 +285,13 @@ function selectEquation(key) {
 /**
  * Display equation details
  */
-async function displayEquation(key) {
+function displayEquation(key) {
     const equation = state.equations[state.currentTopic][key];
     const detailDiv = document.getElementById('equation-detail');
 
     const html = `
         <div class="equation">
-            <h2>${escapeHtml(equation.name)}</h2>
+            <h2 tabindex="-1">${escapeHtml(equation.name)}</h2>
 
             <div class="equation-section">
                 <h3>Formula</h3>
@@ -196,7 +339,7 @@ async function displayEquation(key) {
     detailDiv.innerHTML = html;
 
     // Re-render MathJax
-    MathJax.typesetPromise([detailDiv]).catch(err => console.error('MathJax error:', err));
+    window.MathJax?.typesetPromise?.([detailDiv]).catch(err => console.error('MathJax error:', err));
 
     // Handle source link click
     detailDiv.querySelector('.source-link')?.addEventListener('click', (e) => {
@@ -210,7 +353,7 @@ async function displayEquation(key) {
     });
 
     // Fetch and display related equations
-    await displayRelatedEquations();
+    displayRelatedEquations(detailDiv.querySelector('.equation'));
 
     // Show visualizations if available
     displayVisualization(key);
@@ -219,7 +362,7 @@ async function displayEquation(key) {
 /**
  * Fetch and display related equations from taxonomy
  */
-async function displayRelatedEquations() {
+async function displayRelatedEquations(equationDiv) {
     if (!state.currentTopic) return;
 
     try {
@@ -233,8 +376,7 @@ async function displayRelatedEquations() {
         }
 
         // Insert related equations section after citations
-        const equationDiv = document.querySelector('.equation');
-        if (!equationDiv) return;
+        if (!equationDiv.isConnected) return;
 
         const relatedHtml = `
             <div class="related-equations">
@@ -300,7 +442,7 @@ async function displayRelatedEquations() {
         equationDiv.insertAdjacentHTML('afterend', relatedHtml);
 
         // Re-render MathJax for normalized forms
-        MathJax.typesetPromise().catch(err => console.error('MathJax error:', err));
+        window.MathJax?.typesetPromise?.().catch(err => console.error('MathJax error:', err));
     } catch (error) {
         console.error('Failed to fetch related equations:', error);
     }
@@ -353,190 +495,200 @@ function formatRelationshipStrength(strength) {
     return labels[strength] || strength;
 }
 
-/**
- * Display context-specific visualizations
- */
-function displayVisualization(key) {
-    const vizDiv = document.getElementById('visualization');
+const plots = new Map();
+const colorScheme = window.matchMedia('(prefers-color-scheme: light)');
+colorScheme.addEventListener('change', () => {
+    for (const [container, plot] of plots) {
+        if (container.getClientRects().length) queuePlot(container, plot);
+    }
+});
 
-    if (state.currentTopic === 'autoencoder' && key === 'vae_elbo') {
-        vizDiv.style.display = 'block';
-        vizDiv.innerHTML = `
-            <h3>Interactive: VAE Latent Space</h3>
-            <div class="viz-controls">
-                <div class="control-group">
-                    <label for="latent-slider">Latent Dimension</label>
-                    <input type="range" id="latent-slider" min="2" max="10" value="2" step="1">
-                    <span id="latent-value">2D</span>
-                </div>
-            </div>
-            <div id="latent-viz" class="viz-container"></div>
-        `;
+function drawPlot(container, figure, onClick) {
+    if (!window.Plotly) {
+        container.textContent = 'The interactive chart could not be loaded.';
+        return;
+    }
+    if (!plots.has(container)) {
+        const plot = {};
+        plot.observer = new ResizeObserver(() => queuePlot(container, plot));
+        plot.observer.observe(container);
+        plots.set(container, plot);
+    }
+    const plot = plots.get(container);
+    Object.assign(plot, { figure, onClick });
+    queuePlot(container, plot);
+}
 
-        const slider = document.getElementById('latent-slider');
-        const valueSpan = document.getElementById('latent-value');
+function queuePlot(container, plot) {
+    if (plot.frame || plot.busy || !container.getClientRects().length) {
+        if (plot.busy) plot.pending = true;
+        return;
+    }
+    plot.frame = requestAnimationFrame(async () => {
+        plot.frame = 0;
+        if (!container.getClientRects().length) return;
+        const style = getComputedStyle(container);
+        const color = name => style.getPropertyValue(name).trim();
+        const theme = { accent: color('--accent') };
+        const { data, layout } = plot.figure(theme);
+        const axis = { gridcolor: color('--chart-grid'), zerolinecolor: color('--chart-grid'), automargin: true };
+        plot.busy = true;
+        try {
+            await Plotly.react(container, data, {
+                autosize: true,
+                paper_bgcolor: 'transparent',
+                plot_bgcolor: 'transparent',
+                font: { color: color('--text-primary'), family: 'system-ui, sans-serif', size: 12 },
+                margin: { l: 45, r: 16, t: 16, b: 45 },
+                uirevision: container.id,
+                ...layout,
+                xaxis: { ...axis, ...layout.xaxis },
+                yaxis: { ...axis, ...layout.yaxis },
+            }, { displayModeBar: false, scrollZoom: false });
+            if (plot.onClick && !plot.clickBound && !plot.disposed) {
+                container.on('plotly_click', event => plot.onClick(event));
+                plot.clickBound = true;
+            }
+        } catch (error) {
+            console.error('Could not render chart:', error);
+        } finally {
+            plot.busy = false;
+            if (plot.disposed) {
+                Plotly.purge(container);
+            } else if (plot.pending) {
+                plot.pending = false;
+                queuePlot(container, plot);
+            }
+        }
+    });
+}
 
-        slider.addEventListener('input', (e) => {
-            const dim = parseInt(e.target.value);
-            valueSpan.textContent = `${dim}D`;
-            renderLatentSpace(dim);
-        });
-
-        renderLatentSpace(2);
-    } else if (state.currentTopic === 'bert' && key === 'scaled_dot_product_attention') {
-        vizDiv.style.display = 'block';
-        vizDiv.innerHTML = `
-            <h3>Interactive: Attention Weights</h3>
-            <div class="viz-controls">
-                <div class="control-group">
-                    <label for="attention-slider">Attention Head</label>
-                    <input type="range" id="attention-slider" min="1" max="8" value="1" step="1">
-                    <span id="attention-head">Head 1</span>
-                </div>
-            </div>
-            <div id="attention-viz" class="viz-container"></div>
-        `;
-
-        const slider = document.getElementById('attention-slider');
-        const headSpan = document.getElementById('attention-head');
-
-        slider.addEventListener('input', (e) => {
-            const head = parseInt(e.target.value);
-            headSpan.textContent = `Head ${head}`;
-            renderAttentionMatrix(head);
-        });
-
-        renderAttentionMatrix(1);
-    } else if (state.currentTopic === 'bert' && key === 'masked_language_modeling_loss') {
-        vizDiv.style.display = 'block';
-        vizDiv.innerHTML = `
-            <h3>Training Dynamics: MLM Loss</h3>
-            <div id="mlm-loss-viz" class="viz-container"></div>
-        `;
-        renderMLMLossCurve();
+function disposePlot(container) {
+    const plot = plots.get(container);
+    if (!plot) return;
+    cancelAnimationFrame(plot.frame);
+    plot.observer.disconnect();
+    if (plot.busy) {
+        plot.disposed = true;
     } else {
-        vizDiv.style.display = 'none';
+        Plotly.purge(container);
     }
+    plots.delete(container);
 }
 
-/**
- * Render VAE latent space visualization
- */
-function renderLatentSpace(dims) {
-    const container = document.getElementById('latent-viz');
-    if (!container) return;
+const equationCharts = {
+    'autoencoder/vae_elbo': {
+        id: 'latent-viz',
+        title: 'VAE latent space',
+        caption: 'A two dimensional slice of a standard Gaussian prior, with the remaining coordinates set to zero. Color shows log density.',
+        control: { title: 'Latent dimensions', min: 2, max: 10, label: value => `${value}D` },
+        figure: dims => {
+            const values = Array.from({ length: 41 }, (_, i) => (i - 20) / 8);
+            return {
+                data: [{
+                    type: 'heatmap',
+                    x: values,
+                    y: values,
+                    z: values.map(y => values.map(x => -(x * x + y * y + dims * Math.log(2 * Math.PI)) / 2)),
+                    zmin: -16,
+                    zmax: -1.8,
+                    colorscale: 'Viridis',
+                    colorbar: { thickness: 12 },
+                    hovertemplate: 'z₁ %{x}, z₂ %{y}<br>Log density %{z:.2f}<extra></extra>',
+                }],
+                layout: { xaxis: { title: 'z₁' }, yaxis: { title: 'z₂', scaleanchor: 'x' } },
+            };
+        },
+    },
+    'bert/scaled_dot_product_attention': {
+        id: 'attention-viz',
+        title: 'Attention weights',
+        caption: 'Synthetic attention patterns. Each row shows how one query distributes its attention across the keys.',
+        control: { title: 'Attention head', min: 1, max: 8, label: value => `Head ${value}` },
+        figure: head => {
+            const positions = Array.from({ length: 10 }, (_, i) => i + 1);
+            const offset = [0, -1, 1, -2, 2, -3, 3, 0][head - 1];
+            return {
+                data: [{
+                    type: 'heatmap',
+                    x: positions,
+                    y: positions,
+                    z: positions.map(query => {
+                        const center = Math.min(10, Math.max(1, query + offset));
+                        const weights = positions.map(key => Math.exp(-Math.abs(key - center) / (head === 8 ? 2.5 : 0.9)));
+                        const total = weights.reduce((a, b) => a + b, 0);
+                        return weights.map(weight => weight / total);
+                    }),
+                    zmin: 0,
+                    zmax: 1,
+                    colorscale: 'Cividis',
+                    colorbar: { thickness: 12 },
+                    hovertemplate: 'Query %{y} → Key %{x}<br>Weight %{z:.1%}<extra></extra>',
+                }],
+                layout: {
+                    xaxis: { title: 'Key position', dtick: 1 },
+                    yaxis: { title: 'Query position', dtick: 1, autorange: 'reversed' },
+                },
+            };
+        },
+    },
+    'bert/masked_language_modeling_loss': {
+        id: 'mlm-loss-viz',
+        title: 'Masked language modeling loss',
+        caption: 'An illustrative training run. Hover or tap the curve to inspect loss at a specific step.',
+        figure: (_, theme) => {
+            const steps = Array.from({ length: 100 }, (_, i) => i + 1);
+            return {
+                data: [{
+                    type: 'scatter',
+                    mode: 'lines',
+                    x: steps,
+                    y: steps.map(step => 1 + 4 * Math.exp(-step / 20) + 0.06 * Math.sin(step * 2.1)),
+                    line: { color: theme.accent, width: 3 },
+                    hovertemplate: 'Step %{x}<br>Loss %{y:.3f}<extra></extra>',
+                }],
+                layout: { xaxis: { title: 'Training step' }, yaxis: { title: 'Loss' } },
+            };
+        },
+    },
+};
 
-    // Generate synthetic 2D latent space samples
-    const samples = [];
-    const gridSize = 20;
+function displayVisualization(key) {
+    const region = document.querySelector('#visualization');
+    const previous = region.querySelector('.viz-container');
+    if (previous) disposePlot(previous);
 
-    for (let i = 0; i < gridSize; i++) {
-        for (let j = 0; j < gridSize; j++) {
-            const x = (i - gridSize / 2) / (gridSize / 2);
-            const y = (j - gridSize / 2) / (gridSize / 2);
-            // Simple Gaussian prior density
-            const z = Math.exp(-(x * x + y * y) / 2);
-            samples.push({ x, y, z });
+    const chart = equationCharts[`${state.currentTopic}/${key}`];
+    region.hidden = !chart;
+    region.replaceChildren();
+    if (!chart) return;
+
+    const { id, title, caption, control, figure } = chart;
+    region.innerHTML = `
+        <h3 id="${id}-title">${title}</h3>
+        <p class="viz-caption" id="${id}-caption">${caption}</p>
+        ${control ? `
+            <div class="viz-controls">
+                <label for="${id}-control">${control.title}</label>
+                <input type="range" id="${id}-control" min="${control.min}" max="${control.max}" value="${control.min}">
+                <output for="${id}-control" aria-hidden="true"></output>
+            </div>
+        ` : ''}
+        <div id="${id}" class="viz-container" role="img" aria-labelledby="${id}-title" aria-describedby="${id}-caption"></div>
+    `;
+    const container = region.querySelector('.viz-container');
+    const slider = region.querySelector('input');
+    const output = region.querySelector('output');
+    function update() {
+        const value = slider?.valueAsNumber;
+        if (slider) {
+            output.value = control.label(value);
+            slider.setAttribute('aria-valuetext', output.value);
         }
+        drawPlot(container, theme => figure(value, theme));
     }
-
-    const trace = {
-        x: samples.map(s => s.x),
-        y: samples.map(s => s.y),
-        z: samples.map(s => s.z),
-        type: 'heatmap',
-        colorscale: 'Viridis',
-        hovertemplate: 'z: %{z:.3f}<extra></extra>',
-    };
-
-    const layout = {
-        title: `${dims}D Latent Space (Prior Density)`,
-        xaxis: { title: 'z₁', zeroline: true },
-        yaxis: { title: 'z₂', zeroline: true },
-        plot_bgcolor: 'rgba(0,0,0,0)',
-        paper_bgcolor: '#161b22',
-        font: { color: '#c9d1d9' },
-        margin: { l: 60, r: 20, t: 40, b: 60 },
-    };
-
-    Plotly.newPlot(container, [trace], layout, { responsive: true });
-}
-
-/**
- * Render attention matrix heatmap
- */
-function renderAttentionMatrix(head) {
-    const container = document.getElementById('attention-viz');
-    if (!container) return;
-
-    // Generate synthetic attention weights
-    const seqLen = 10;
-    const attentionWeights = [];
-
-    for (let i = 0; i < seqLen; i++) {
-        const row = [];
-        for (let j = 0; j < seqLen; j++) {
-            // Synthetic: attention decays from current position
-            const distance = Math.abs(i - j);
-            row.push(Math.exp(-distance / 2) / 2 + 0.1 * Math.random());
-        }
-        // Normalize
-        const sum = row.reduce((a, b) => a + b, 0);
-        attentionWeights.push(row.map(v => v / sum));
-    }
-
-    const trace = {
-        z: attentionWeights,
-        type: 'heatmap',
-        colorscale: 'Blues',
-        hovertemplate: 'Position %{x} ← %{y}: %{z:.3f}<extra></extra>',
-    };
-
-    const layout = {
-        title: `Attention Weights (Head ${head})`,
-        xaxis: { title: 'Key Position' },
-        yaxis: { title: 'Query Position' },
-        plot_bgcolor: 'rgba(0,0,0,0)',
-        paper_bgcolor: '#161b22',
-        font: { color: '#c9d1d9' },
-        margin: { l: 80, r: 20, t: 40, b: 80 },
-    };
-
-    Plotly.newPlot(container, [trace], layout, { responsive: true });
-}
-
-/**
- * Render MLM training loss curve
- */
-function renderMLMLossCurve() {
-    const container = document.getElementById('mlm-loss-viz');
-    if (!container) return;
-
-    // Synthetic training loss curve
-    const steps = 100;
-    const x = Array.from({ length: steps }, (_, i) => i + 1);
-    const y = x.map(i => 5 - 4 * Math.tanh(i / 20) + 0.2 * Math.random());
-
-    const trace = {
-        x,
-        y,
-        mode: 'lines',
-        line: { color: '#58a6ff', width: 2 },
-        hovertemplate: 'Step %{x}: Loss = %{y:.3f}<extra></extra>',
-    };
-
-    const layout = {
-        title: 'Masked Language Modeling Loss (Training)',
-        xaxis: { title: 'Training Step' },
-        yaxis: { title: 'Loss' },
-        plot_bgcolor: 'rgba(0,0,0,0)',
-        paper_bgcolor: '#161b22',
-        font: { color: '#c9d1d9' },
-        margin: { l: 60, r: 20, t: 40, b: 60 },
-        hovermode: 'x unified',
-    };
-
-    Plotly.newPlot(container, [trace], layout, { responsive: true });
+    slider?.addEventListener('input', update);
+    update();
 }
 
 /**
@@ -544,6 +696,15 @@ function renderMLMLossCurve() {
  */
 function setupKeyboardNavigation() {
     document.addEventListener('keydown', (e) => {
+        if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey ||
+            document.querySelector('#help-modal').open) return;
+        if (e.target.closest('input, select, textarea, [contenteditable], .viz-container')) return;
+        if (e.key === '?') {
+            e.preventDefault();
+            document.querySelector('#help-modal').showModal();
+            return;
+        }
+        if (state.view === 'timeline' || e.target.closest('a, .view-nav, .back-link')) return;
         switch (e.key) {
             case 'ArrowUp':
                 e.preventDefault();
@@ -560,16 +721,6 @@ function setupKeyboardNavigation() {
             case 'ArrowRight':
                 e.preventDefault();
                 navigateTopicRight();
-                break;
-            case 'Enter':
-                e.preventDefault();
-                if (state.currentEquation) {
-                    selectEquation(state.currentEquation);
-                }
-                break;
-            case '?':
-                e.preventDefault();
-                toggleHelpModal();
                 break;
             case 'c':
             case 'C':
@@ -606,27 +757,10 @@ function navigateTopicRight() {
     selectTopic(state.topics[state.selectedTopicIdx]);
 }
 
-function toggleHelpModal() {
-    const modal = document.getElementById('help-modal');
-    modal.style.display = modal.style.display === 'none' ? 'block' : 'none';
-}
-
-/**
- * Close help modal
- */
 function setupHelpModal() {
-    const modal = document.getElementById('help-modal');
-    const closeBtn = document.querySelector('.close');
-
-    closeBtn.addEventListener('click', () => {
-        modal.style.display = 'none';
-    });
-
-    window.addEventListener('click', (e) => {
-        if (e.target === modal) {
-            modal.style.display = 'none';
-        }
-    });
+    const modal = document.querySelector('#help-modal');
+    document.querySelector('#show-help').addEventListener('click', () => modal.showModal());
+    modal.querySelector('.close').addEventListener('click', () => modal.close());
 }
 
 /**
@@ -642,15 +776,18 @@ function escapeHtml(text) {
  * Initialize app
  */
 async function init() {
-    await fetchEquations();
-    renderTopics();
+    setupTimeline();
     setupKeyboardNavigation();
     setupHelpModal();
-
-    // Select first topic
-    if (state.topics.length > 0) {
-        selectTopic(state.topics[0]);
+    await fetchEquations();
+    const initialTopic = state.topics.find(topic => Object.keys(state.equations[topic] || {}).length);
+    if (initialTopic) {
+        selectTopic(initialTopic);
+    } else {
+        renderTopics();
+        document.querySelector('#equation-detail').textContent = 'No equations could be loaded. Try reloading the page.';
     }
+    if (state.view === 'timeline') renderTimeline();
 }
 
 // Start app when DOM is ready
