@@ -9,6 +9,12 @@ Status: active development. This file tracks current state and near-term directi
 - **Docs/artifacts:** `README.md`, `CLAUDE.md`, `docs/EXPANSION_OPPORTUNITIES.md`, narrative walkthroughs under `docs/narrative/`, lean/crawl/formula-record support files.
 - **Quality gates:** `just test`, `just check`, `just fmt`, `just test-unit`; pre-commit hooks configured.
 
+## Current additions (2026-12)
+
+- **Equation validation**: `scripts/check_equation.py --module <topic>` validates non-empty fields/citations.
+- **MCP docs**: README now documents `serve-mcp` entry point.
+- **Serve recipe**: `just serve` runs the web UI.
+
 ## Near-term
 
 - **Doc/structure alignment:** Keep README/CLAUDE structure and phase claims aligned with actual modules, interfaces, and tests.
