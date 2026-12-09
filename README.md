@@ -22,6 +22,9 @@ uv sync
 # List all equations
 uv run learn list-all
 
+# Validate an equation module
+just check-equation autoencoders
+
 # Explain autoencoders (with full narrative)
 uv run learn autoencoder --topic all --explain true --citations false
 
