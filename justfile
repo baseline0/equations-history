@@ -126,3 +126,7 @@ pages-approve id reviewer:
 pages-approve-all reviewer:
     git diff --stat -- formula-records
     uv run python scripts/formula_pages_cli.py approve-all --reviewer "{{reviewer}}"
+
+[group("quality")]
+check-equation module:
+    uv run python scripts/check_equation.py --module {{module}}
