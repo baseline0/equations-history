@@ -226,3 +226,7 @@ MIT
 ---
 
 **Questions?** See [CLAUDE.md](CLAUDE.md) for project details or check [ROADMAP.md](ROADMAP.md) for status and next steps.
+
+## MCP server
+
+Run `uv run learn serve-mcp` to expose equations over MCP for AI assistants.
