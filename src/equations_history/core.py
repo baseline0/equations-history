@@ -3,6 +3,33 @@
 Callers never pass ``source``. It is captured from the frame that constructed
 the record, so it names the ``Equation(`` call site and needs no maintenance
 when code moves.
+
+## Specification Map
+
+| AGMAI-READY.md Metadata Schema field | Equation field | Coverage |
+|---|---|---|
+| `topic: str` | not stored on the record | derivable from `id` prefix `<module>.<name>`; AGMAI-READY.md `topic` field not encoded — gap tracked below |
+| `name: str` | `name: str` | `tests/unit/test_core_equation.py` plus per-topic `test_equation_metadata_completeness` |
+| `latex: str` | `latex: str` | same as `name` |
+| `description: str` | `description: str` | same as `name` |
+| `source: Source` (authors, year, title, doi, url) | `citations: list[str]` | partial — structured `{authors,year,title,doi,url}` not encoded; gap |
+| `historical_narrative: str` | `history: str` | partial — same intent, different name; gap tracked below |
+| `assumptions: List[str]` | none | gap — no field; AGMAI-READY.md:241 `assumptions` not encoded |
+| `equivalent_forms: List[str]` | none | gap — no field; AGMAI-READY.md:243 `equivalent_forms` not encoded |
+| `transformations: List[str]` | none | gap — no field; AGMAI-READY.md:245 `transformations` not encoded |
+| `verification: Dict[str, VerificationRecord]` | none | gap — carried separately by `verification.py`/`VerificationStatus`, not part of `Equation`; AGMAI-READY.md:247 `verification` not encoded |
+| `related_equations: List[str]` | none | gap — no field; AGMAI-READY.md:254 `related_equations` not encoded |
+| `code_link: str` | `source_label: str` | partial — path:line of the `Equation(` call site rather than an explicit link; same intent, different form |
+
+Extra fields on `Equation` not in AGMAI-READY.md Metadata Schema:
+- `id: str` — package-unique `<module>.<name>` id, tested in `test_equation_ids_are_unique_across_the_package`
+- `year: int | None` — year equation introduced; distinct from corpus timeline date
+- `concepts: list[str]` — key concepts/related topics (AGMAI-READY.md `related_equations` neighbor)
+- `source: tuple[str, int]` — computed call-site location, absent from `__init__`
+
+Gaps (`source`, `historical_narrative`, `assumptions`, `equivalent_forms`, `transformations`, `verification`, `related_equations`, `code_link` vs `source_label`) are intentional `Equation` fields-as-delivered. Codifying the missing fields is deferred; see the fleet code-as-docs escalation path in fleet-base/docs/code-as-docs-contract.md before extending `Equation` — any change ripples through loaders, CLI, API responses, and catalog snapshots.
+
+Each equation may have multiple independent verification statuses documented by `verification.py` `VerificationStatus`; statuses are not stored on `Equation` itself.
 """
 
 import sys
