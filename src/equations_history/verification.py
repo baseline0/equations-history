@@ -1,15 +1,16 @@
 """Verification status for equations.
 
-Specification Map:
-- VerificationStatus: Enum of six verification categories for equation records (source: AGMAI-READY.md § Verification Vocabulary)
+## Specification Map
 
-Each equation may have multiple verification statuses that independently document how it was verified:
-- source_cited: Equation appears in cited work
-- transcription_verified: Equation faithfully transcribed from source
-- symbolic_equivalent: Modern form algebraically equivalent to original
-- formally_verified: Lean theorem proven under stated assumptions
-- historical_interpretation: Human-curated claim about significance/adoption (with confidence level)
-- visual_verified: Interactive visualization matches mathematical claim
+| Invariant | Authority | Enforcement |
+|---|---|---|
+| Six distinct verification statuses (source_cited, transcription_verified, symbolic_equivalent, formally_verified, historical_interpretation, visual_verified) | AGMAI-READY.md § Verification Vocabulary (v1.0, Sep 22 2026) | test_verification.py covers all six statuses: existence, count, uniqueness, membership, naming, docstring coverage, inequality, hierarchy, equality, and immutability |
+| source_cited: Equation appears in cited work with bibliographic reference (authors, year, title, DOI/URL) | AGMAI-READY.md § Verification Vocabulary line 136: `| source_cited |` | test_verification.py: `test_source_cited_exists`, `test_status_name_attribute`, `test_status_can_be_used_in_dict` |
+| transcription_verified: Equation faithfully transcribed from cited source; manual check confirms notation matches original | AGMAI-READY.md § Verification Vocabulary line 138: `| transcription_verified |` | test_verification.py: `test_transcription_verified_exists`, `test_status_can_be_used_in_set` |
+| symbolic_equivalent: Modern form algebraically equivalent to original under stated conditions; transformation steps verified (hand or SymPy) | AGMAI-READY.md § Verification Vocabulary line 140: `| symbolic_equivalent |` | test_verification.py: `test_symbolic_equivalent_exists`, `test_status_equality` |
+| formally_verified: Lean theorem proven under explicitly stated assumptions; validates mathematical equivalence in formal system, not empirical adequacy | AGMAI-READY.md § Verification Vocabulary line 142: `| formally_verified |` | test_verification.py: `test_formally_verified_exists`, `test_formally_verified_documented` |
+| historical_interpretation: Human-curated claim about significance, adoption, or historical impact; comes with confidence level and explicit source(s) | AGMAI-READY.md § Verification Vocabulary line 144: `| historical_interpretation |` | test_verification.py: `test_historical_interpretation_exists`, `test_status_has_docstring` |
+| visual_verified: Interactive visualization matches mathematical claim; provides different evidence kind: interactive demo (heatmap, phase portrait, slider) correctly represents mathematics | AGMAI-READY.md § Verification Vocabulary line 146: `| visual_verified |` | test_verification.py: `test_visual_verified_exists`, `test_status_value_attribute` |
 """
 
 from enum import Enum, auto
