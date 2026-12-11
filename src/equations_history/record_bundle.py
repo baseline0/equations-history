@@ -16,7 +16,7 @@ Everything here is pure file/JSON work. No network call is made; a Stacks pointe
 | Extension sidecar must satisfy `contracts/formula_record_ext.schema.json`; invalid/malformed sidecars raise `CatalogError` | `contracts/formula_record_ext.schema.json` | `_extension_validator`, `validate_extension`, `load_extension`; `tests/unit/test_record_bundle.py::test_the_extension_schema_is_valid_draft_2020_12`, `test_an_extension_can_carry_verification_and_a_pointer_only_stack_tag` |
 | Bundle build refuses unknown records and records failing `record_problems`; invalid extension is an error | bundle assembly contract | `_load_record`, `build_bundle`; `tests/unit/test_record_bundle.py::test_a_bundle_derives_a_crosswalk_without_changing_the_record` (happy path), CLI bundle/assemble coverage |
 | Crosswalk ids are derived (record_id/slug/expr_hash/math_trace_id/rag_record_key/knowledge_id/stacks_tag), never hand-maintained | crosswalk contract | `identity`, `build_bundle`; `tests/unit/test_record_bundle.py::test_a_bundle_derives_a_crosswalk_without_changing_the_record` |
-| Verification exposes `holds`, known status names present in sidecar only; absent statuses omitted (never false) | verification contract | `STATUSES`, `verification`; `tests/unit/test_record_bundle.py::test_an_extension_can_carry_verification_and_a_pointer_only_stack_tag` |
+| Verification exposes `holds`, known canonical status names present in sidecar only; non-canonical names are quarantined under `unrecognized_statuses`, never coerced or silently dropped (absent statuses omitted, never false) | verification contract; `verification.py` crosswalk (canonical published vocabulary) | `STATUSES` (derived from `CanonicalVerificationStatus`), `verification`; `tests/unit/test_record_bundle.py::test_an_extension_can_carry_verification_and_a_pointer_only_stack_tag`, `test_bundle_verification_quarantines_noncanonical_status_names` |
 | External context is pointer-only; Stacks pointers are marked `RESTRICTED` and never fetched | external-content contract | `build_extension`, `external_context`; `tests/unit/test_record_bundle.py::test_an_extension_can_carry_verification_and_a_pointer_only_stack_tag` |
 | `build_extension` refuses provenance missing the named formula; built extension must validate | provenance-join contract | `build_extension`; `tests/unit/test_record_bundle.py::test_the_cli_wires_provenance_identity_and_writes_the_sidecar` (happy path) |
 """
@@ -40,15 +40,9 @@ from equations_history.constants import (
 )
 from equations_history.formula_catalog import CatalogError
 from equations_history.formula_record import public_view, record_problems
+from equations_history.verification import CanonicalVerificationStatus
 
-STATUSES = (
-    "source_verified",
-    "transcription_verified",
-    "symbolic_verified",
-    "numerically_verified",
-    "formally_verified",
-    "historical_interpretation",
-)
+STATUSES: tuple[str, ...] = tuple(status.value for status in CanonicalVerificationStatus)
 
 
 def canonical_json(value: Any) -> str:
@@ -162,12 +156,18 @@ def identity(record: Mapping[str, Any], ext: Mapping[str, Any] | None) -> dict[s
 
 
 def verification(ext: Mapping[str, Any] | None) -> dict[str, Any]:
-    """Verification from the sidecar. Absent statuses are omitted, never set to false."""
+    """Verification from the sidecar. Absent statuses are omitted, never set to false.
+
+    Only canonical published names enter ``statuses``. Any other incoming name is returned
+    under ``unrecognized_statuses`` so it is quarantined visibly rather than coerced to a
+    related canonical name or silently dropped. This read path cannot mutate digests.
+    """
     raw = (ext or {}).get("verification") or {}
     statuses = raw.get("statuses") or {}
     return {
         "holds": raw.get("holds"),
         "statuses": {name: statuses[name] for name in STATUSES if name in statuses},
+        "unrecognized_statuses": sorted(name for name in statuses if name not in STATUSES),
         "claims": list(raw.get("claims") or []),
     }
 

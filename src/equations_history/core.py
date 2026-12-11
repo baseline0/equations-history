@@ -17,7 +17,7 @@ when code moves.
 | `assumptions: List[str]` | none | gap — no field; AGMAI-READY.md:241 `assumptions` not encoded |
 | `equivalent_forms: List[str]` | none | gap — no field; AGMAI-READY.md:243 `equivalent_forms` not encoded |
 | `transformations: List[str]` | none | gap — no field; AGMAI-READY.md:245 `transformations` not encoded |
-| `verification: Dict[str, VerificationRecord]` | none | gap — carried separately by `verification.py`/`VerificationStatus`, not part of `Equation`; AGMAI-READY.md:247 `verification` not encoded |
+| `verification: Dict[str, VerificationRecord]` | none | gap — verification stays in the sidecar/bundle, not on `Equation`; local↔canonical vocabulary is governed by the typed crosswalk in `verification.py` (exact-only promotion, related/local/unmapped quarantined) |
 | `related_equations: List[str]` | none | gap — no field; AGMAI-READY.md:254 `related_equations` not encoded |
 | `code_link: str` | `source_label: str` | partial — path:line of the `Equation(` call site rather than an explicit link; same intent, different form |
 
@@ -29,7 +29,7 @@ Extra fields on `Equation` not in AGMAI-READY.md Metadata Schema:
 
 Gaps (`source`, `historical_narrative`, `assumptions`, `equivalent_forms`, `transformations`, `verification`, `related_equations`, `code_link` vs `source_label`) are intentional `Equation` fields-as-delivered. Codifying the missing fields is deferred; see the fleet code-as-docs escalation path in fleet-base/docs/code-as-docs-contract.md before extending `Equation` — any change ripples through loaders, CLI, API responses, and catalog snapshots.
 
-Each equation may have multiple independent verification statuses documented by `verification.py` `VerificationStatus`; statuses are not stored on `Equation` itself.
+Each equation may have multiple independent verification statuses documented by `verification.py` `VerificationStatus`; statuses are not stored on `Equation` itself. Directionality: `VerificationStatus` names are incoming/local, while `CanonicalVerificationStatus` names are outgoing/published. Only exact crosswalk relations cross that boundary; `visual_verified` remains local, and `source_cited`/`symbolic_equivalent` are related to—but not interchangeable with—`source_verified`/`symbolic_verified`.
 """
 
 import sys

@@ -19,6 +19,7 @@ from equations_history.record_bundle import (
     build_extension,
     record_sha256,
     validate_extension,
+    verification,
 )
 
 pytestmark = pytest.mark.unit
@@ -66,6 +67,25 @@ def test_an_extension_can_carry_verification_and_a_pointer_only_stack_tag() -> N
     stacks = [item for item in ext["external"] if item["kind"] == "stacks"]
     assert stacks and stacks[0]["licence_status"] == "RESTRICTED"
     assert "data/tag/0ELT" in stacks[0]["url"]
+
+
+def test_bundle_verification_quarantines_noncanonical_status_names() -> None:
+    ext = {
+        "verification": {
+            "holds": True,
+            "statuses": {
+                "visual_verified": {"by": "local"},
+                "transcription_verified": {"by": "math-trace"},
+                "source_cited": {"by": "local"},
+            },
+            "claims": [],
+        }
+    }
+
+    result = verification(ext)
+
+    assert result["statuses"] == {"transcription_verified": {"by": "math-trace"}}
+    assert result["unrecognized_statuses"] == ["source_cited", "visual_verified"]
 
 
 def test_a_bundle_derives_a_crosswalk_without_changing_the_record() -> None:

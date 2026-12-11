@@ -47,12 +47,15 @@ class TestVerificationStatusEnum:
         assert VerificationStatus.FORMALLY_VERIFIED.name == "FORMALLY_VERIFIED"
 
     def test_status_value_attribute(self) -> None:
-        """Each status has an auto-generated value."""
-        # auto() generates unique values starting from 1
-        values = [member.value for member in VerificationStatus]
-        # Just check they're distinct integers
-        assert all(isinstance(v, int) for v in values)
-        assert len(set(values)) == 6
+        """Each status value is its explicit local vocabulary name."""
+        assert [member.value for member in VerificationStatus] == [
+            "source_cited",
+            "transcription_verified",
+            "symbolic_equivalent",
+            "formally_verified",
+            "historical_interpretation",
+            "visual_verified",
+        ]
 
     def test_status_can_be_iterated(self) -> None:
         """Can iterate over all statuses."""
