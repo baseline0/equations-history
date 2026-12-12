@@ -20,4 +20,4 @@ jobs:
       - uses: astral-sh/setup-uv@v5
       - run: uv python install 3.13
       - run: uv sync --frozen
-      - run: uv run pytest tests -q
+      - run: timeout 60s uv run pytest tests -q
