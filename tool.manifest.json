@@ -1,0 +1,30 @@
+{
+  "name": "equations-history",
+  "version": "0.1.0",
+  "description": "Causal equation registry: topics, equations, and provenance for mathematical modeling, exposed via MCP.",
+  "capabilities": [
+    "list_topics",
+    "list_equations",
+    "get_equation"
+  ],
+  "entry_points": {
+    "cli": "learn",
+    "module": "equations_history",
+    "mcp": "equations-history-mcp",
+    "server": "equations-history-serve"
+  },
+  "inputs": {},
+  "outputs": {},
+  "provenance": "causal equation registry derived from equations-history checkout",
+  "mcp": {
+    "transport": "streamable-http",
+    "endpoint": "/mcp",
+    "port": 8080,
+    "read_only_by_default": true,
+    "stdio_entry_point": "equations-history-mcp"
+  },
+  "probes": {
+    "liveness": "/healthz",
+    "readiness": "/readyz"
+  }
+}
