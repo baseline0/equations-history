@@ -100,6 +100,40 @@ def test_tex_sources_reads_a_single_gzipped_tex_file() -> None:
     }
 
 
+def test_tex_sources_reads_a_plain_tex_file() -> None:
+    assert crawl.tex_sources(b"\\begin{document}\\[ x \\]\\end{document}") == {
+        "main.tex": "\\begin{document}\\[ x \\]\\end{document}"
+    }
+
+
+def test_tex_sources_returns_nothing_for_a_tar_without_tex_members() -> None:
+    assert crawl.tex_sources(_tar_gz({"fig.pdf": b"%PDF"})) == {}
+
+
+def test_tex_sources_refuses_a_truncated_gzip_bundle() -> None:
+    bundle = gzip.compress(b"\\documentclass{article}\n" * 20)
+    with pytest.raises(crawl.BundleError, match="gzip data that cannot be decompressed"):
+        crawl.tex_sources(bundle[: len(bundle) // 2])
+
+
+def test_tex_sources_refuses_a_corrupt_gzip_bundle() -> None:
+    bundle = gzip.compress(b"\\documentclass{article}\n" * 20)
+    corrupt = bundle[:10] + b"\x00" * 20 + bundle[-8:]
+    with pytest.raises(crawl.BundleError, match="gzip data that cannot be decompressed"):
+        crawl.tex_sources(corrupt)
+
+
+def test_a_corrupt_bundle_fails_that_paper_and_the_run_continues(tmp_path: Path) -> None:
+    """A bad bundle is one paper's failure, reported in the run, not a crash of the whole crawl."""
+    good = _tar_gz({"main.tex": FIXTURE.read_bytes()})
+    broken = gzip.compress(b"\\documentclass{article}\n" * 20)[:20]
+    (tmp_path / "2610.00001v1.bundle").write_bytes(broken)
+    (tmp_path / "2610.00002v1.bundle").write_bytes(good)
+    result = crawl.crawl(["2610.00001v1", "2610.00002v1"], tmp_path, ScriptedFetch(), _pacer(FakeClock()))
+    assert result.papers[0].status.startswith("failed: bundle is gzip data")
+    assert result.papers[1].status == "ok"
+
+
 def test_tex_sources_refuses_a_non_tex_payload() -> None:
     with pytest.raises(crawl.BundleError):
         crawl.tex_sources(gzip.compress(b"just words, nothing else"))

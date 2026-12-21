@@ -117,6 +117,7 @@ BAD_CATALOGS: dict[str, Callable[[dict[str, object]], None]] = {
     "string source_line": lambda f: f.update(source_line="32"),
     "boolean source_line": lambda f: f.update(source_line=True),
     "blank latex": lambda f: f.update(latex="  "),
+    "non-string optional units": lambda f: f.update(units_lhs=3),
 }
 
 
@@ -146,6 +147,37 @@ def test_unreadable_json_names_the_file(tmp_path: Path) -> None:
         load_catalog(path)
 
 
+def test_a_catalog_entry_that_is_not_an_object_is_rejected(tmp_path: Path) -> None:
+    path = _write(tmp_path / "catalog.json", {"michaelis_menten": ["not", "an", "object"]})
+
+    with pytest.raises(CatalogError, match="michaelis_menten must be an object"):
+        load_catalog(path)
+
+
+def test_an_unreadable_manifest_names_the_file(tmp_path: Path) -> None:
+    catalog = _write(tmp_path / "catalog.json", {"michaelis_menten": FORMULA})
+    manifest = tmp_path / "catalog.manifest.json"
+    manifest.write_text("{not json")
+
+    with pytest.raises(CatalogError, match="cannot read manifest"):
+        verify_catalog_snapshot(catalog, manifest)
+
+
+def test_a_manifest_that_is_not_an_object_is_rejected(tmp_path: Path) -> None:
+    catalog = _write(tmp_path / "catalog.json", {"michaelis_menten": FORMULA})
+    manifest = _write(tmp_path / "catalog.manifest.json", [])
+
+    with pytest.raises(CatalogError, match="a manifest is a JSON object"):
+        verify_catalog_snapshot(catalog, manifest)
+
+
+def test_an_unreadable_snapshot_names_the_file(tmp_path: Path) -> None:
+    manifest = _write(tmp_path / "catalog.manifest.json", {"sha256": "a" * 64, "source_commit": "abc123"})
+
+    with pytest.raises(CatalogError, match="cannot read snapshot"):
+        verify_catalog_snapshot(tmp_path / "absent.json", manifest)
+
+
 def test_narrative_needs_nonempty_citations(tmp_path: Path) -> None:
     narrative = {**NARRATIVE_ENTRY, "citations": []}
 
@@ -160,6 +192,17 @@ def test_registration_refuses_a_formula_without_a_narrative(
     narratives = _write(tmp_path / "narratives.json", {"other": NARRATIVE_ENTRY})
 
     with pytest.raises(CatalogError, match="formulas without a narrative \\['michaelis_menten'\\]"):
+        register_catalog_topic("demo", __name__, catalog, narratives, "templates/demo/src/model.py")
+    assert fresh_registry == {}
+
+
+def test_registration_refuses_a_narrative_without_a_formula(
+    tmp_path: Path, fresh_registry: dict[str, dict[str, registry.EquationFactory]]
+) -> None:
+    catalog = _write(tmp_path / "catalog.json", {"michaelis_menten": FORMULA})
+    narratives = _write(tmp_path / "narratives.json", {"michaelis_menten": NARRATIVE_ENTRY, "other": NARRATIVE_ENTRY})
+
+    with pytest.raises(CatalogError, match="narratives without a formula \\['other'\\]"):
         register_catalog_topic("demo", __name__, catalog, narratives, "templates/demo/src/model.py")
     assert fresh_registry == {}
 

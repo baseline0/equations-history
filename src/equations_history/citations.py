@@ -40,7 +40,10 @@ class CitationGraph:
 
 def load_graph(path: Path, schema_path: Path = CITATION_GRAPH_SCHEMA_PATH) -> CitationGraph:
     """Read and validate a citation graph file. Raises GraphError with the first contract violation."""
-    payload: Any = json.loads(path.read_text(encoding="utf-8"))
+    try:
+        payload: Any = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        raise GraphError(f"{path.name}: cannot read the citation graph: {error}") from error
     schema = json.loads(schema_path.read_text(encoding="utf-8"))
     errors = sorted(Draft202012Validator(schema).iter_errors(payload), key=lambda e: list(e.path))
     if errors:

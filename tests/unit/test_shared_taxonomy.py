@@ -19,12 +19,16 @@ from equations_history.shared_taxonomy.models import (
     TaxonomyIdentifier,
 )
 from equations_history.shared_taxonomy.registry import (
+    find_shortest_path,
     get_equation,
     get_related_equations,
     get_relations,
     list_all_relations,
     list_equations,
     list_equations_by_domain,
+    list_equations_by_family,
+    register_equation,
+    unregister_equation,
 )
 
 
@@ -182,6 +186,71 @@ class TestRegistry:
         assert len(relations) > 0
         # The relation should appear in the list (possibly twice if bidirectional)
         assert any(r.source == MECHANICAL_OSCILLATOR and r.target == RLC_CIRCUIT for r in relations)
+
+
+class TestRegistryMutationAndPaths:
+    """Registration, family filtering and BFS over the global registry, always restored afterwards."""
+
+    THROWAWAY = TaxonomyIdentifier("mechanics", "throwaway_family", "throwaway_equation")
+
+    @classmethod
+    def _throwaway(cls, relations: list[Relation] | None = None) -> EquationTaxonomy:
+        return EquationTaxonomy(
+            identifier=cls.THROWAWAY,
+            mathematical_form=MathematicalForm(primary="algebraic"),
+            domain="mechanics",
+            relations=relations or [],
+        )
+
+    def test_register_and_unregister_round_trip(self) -> None:
+        taxonomy = self._throwaway()
+        try:
+            register_equation(taxonomy)
+            assert get_equation(self.THROWAWAY) is taxonomy
+            assert taxonomy in list_equations_by_family("throwaway_family")
+        finally:
+            unregister_equation(self.THROWAWAY)
+
+        assert get_equation(self.THROWAWAY) is None
+        assert list_equations_by_family("throwaway_family") == []
+
+    def test_unregistering_an_unknown_identifier_is_a_no_op(self) -> None:
+        unregister_equation(TaxonomyIdentifier("none", "none", "none"))
+
+    def test_unknown_equation_has_no_relations(self) -> None:
+        assert get_relations(TaxonomyIdentifier("none", "none", "none")) == []
+
+    def test_shortest_path_between_related_equations(self) -> None:
+        assert find_shortest_path(MECHANICAL_OSCILLATOR, RLC_CIRCUIT) == [MECHANICAL_OSCILLATOR, RLC_CIRCUIT]
+        assert find_shortest_path(RLC_CIRCUIT, MECHANICAL_OSCILLATOR) == [RLC_CIRCUIT, MECHANICAL_OSCILLATOR]
+
+    def test_shortest_path_to_itself_is_the_single_node(self) -> None:
+        assert find_shortest_path(MECHANICAL_OSCILLATOR, MECHANICAL_OSCILLATOR) == [MECHANICAL_OSCILLATOR]
+
+    def test_no_path_between_unconnected_equations(self) -> None:
+        assert find_shortest_path(MECHANICAL_OSCILLATOR, TaxonomyIdentifier("none", "none", "none")) is None
+
+    def test_max_depth_limits_the_search(self) -> None:
+        relation = Relation(
+            source=self.THROWAWAY,
+            target=MECHANICAL_OSCILLATOR,
+            relationship=RelationshipType(
+                kind=RelationshipKind.ANALOGY,
+                definition="Test relation.",
+                strength=RelationshipStrength.INFORMAL,
+            ),
+        )
+        taxonomy = self._throwaway([relation])
+        try:
+            register_equation(taxonomy)
+            assert find_shortest_path(self.THROWAWAY, RLC_CIRCUIT, max_depth=1) is None
+            assert find_shortest_path(self.THROWAWAY, RLC_CIRCUIT, max_depth=2) == [
+                self.THROWAWAY,
+                MECHANICAL_OSCILLATOR,
+                RLC_CIRCUIT,
+            ]
+        finally:
+            unregister_equation(self.THROWAWAY)
 
 
 class TestPrerequisiteAndApplicationKinds:

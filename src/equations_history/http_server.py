@@ -29,32 +29,55 @@ PROBE_PATHS: frozenset[str] = frozenset({"/health", "/healthz", "/ready", "/read
 SERVICE_NAME = "equations-history"
 
 
+class AuthConfigError(ValueError):
+    """An authentication source is configured but cannot be read or understood."""
+
+
+def _auth_table(source: str, text: str) -> dict[str, dict[str, Any]]:
+    """Parse a fleet key table. A malformed source is an error, never silently "no authentication"."""
+    try:
+        parsed = json.loads(text)
+    except ValueError as error:
+        raise AuthConfigError(f"{source}: not valid JSON: {error}") from error
+    if not isinstance(parsed, dict):
+        raise AuthConfigError(f"{source}: expected a JSON object mapping tokens to entries")
+    # Only object entries are kept: a malformed entry can never be trusted, and dropping it
+    # makes its token unknown (401) instead of crashing the request path.
+    return {token: spec for token, spec in parsed.items() if isinstance(spec, dict)}
+
+
 def load_fleet_auth_table() -> dict[str, dict[str, Any]]:
-    """The FLEET_API_KEYS table from the environment, or from FLEET_API_KEYS_FILE."""
+    """The FLEET_API_KEYS table from the environment, or from FLEET_API_KEYS_FILE.
+
+    A source that is set but unreadable or malformed raises AuthConfigError: a broken key
+    table must never quietly disable authentication.
+    """
     keys_json = os.environ.get("FLEET_API_KEYS")
     if keys_json:
-        try:
-            parsed = json.loads(keys_json)
-            if isinstance(parsed, dict):
-                return parsed
-        except (TypeError, ValueError):
-            pass
+        return _auth_table("FLEET_API_KEYS", keys_json)
     keys_file = os.environ.get("FLEET_API_KEYS_FILE")
-    if keys_file and Path(keys_file).is_file():
+    if keys_file:
         try:
-            parsed = json.loads(Path(keys_file).read_text(encoding="utf-8"))
-            if isinstance(parsed, dict):
-                return parsed
-        except (OSError, TypeError, ValueError):
-            pass
+            text = Path(keys_file).read_text(encoding="utf-8")
+        except OSError as error:
+            raise AuthConfigError(f"FLEET_API_KEYS_FILE {keys_file}: cannot read: {error}") from error
+        return _auth_table(f"FLEET_API_KEYS_FILE {keys_file}", text)
     return {}
+
+
+def _token_matches(token: str, candidate: str) -> bool:
+    """Constant-time token comparison on bytes, so a non-ASCII token is a mismatch, not a TypeError."""
+    return hmac.compare_digest(token.encode("utf-8"), candidate.encode("utf-8"))
 
 
 def check_authorization(auth_header: str) -> tuple[int | None, str]:
     """Check a Bearer token against the fleet key table. Returns (None, "") when authorized."""
     fleet_key = os.environ.get("FLEET_API_KEY")
     service_key = os.environ.get("EQUATIONS_HISTORY_API_KEY")
-    auth_table = load_fleet_auth_table()
+    try:
+        auth_table = load_fleet_auth_table()
+    except AuthConfigError as error:
+        return status.HTTP_503_SERVICE_UNAVAILABLE, f"Service unavailable: authentication is misconfigured ({error})"
     if not fleet_key and not service_key and not auth_table:
         if os.environ.get("FLEET_REQUIRE_AUTH") == "1":
             return status.HTTP_503_SERVICE_UNAVAILABLE, "Service unavailable: no authentication is configured"
@@ -62,13 +85,15 @@ def check_authorization(auth_header: str) -> tuple[int | None, str]:
     if not auth_header.startswith("Bearer ") or not auth_header[7:].strip():
         return status.HTTP_401_UNAUTHORIZED, "Unauthorized: missing or malformed Bearer token"
     token = auth_header[7:].strip()
-    if fleet_key and hmac.compare_digest(token, fleet_key):
+    if fleet_key and _token_matches(token, fleet_key):
         return None, ""
-    if service_key and hmac.compare_digest(token, service_key):
+    if service_key and _token_matches(token, service_key):
         return None, ""
     for key, spec in auth_table.items():
-        if hmac.compare_digest(token, key):
+        if _token_matches(token, key):
             allowed = spec.get("allowed_tools", ["*"])
+            if not isinstance(allowed, list) or not all(isinstance(name, str) for name in allowed):
+                return status.HTTP_403_FORBIDDEN, "Forbidden: this token's allowed_tools entry is malformed"
             if "*" not in allowed and SERVICE_NAME not in allowed:
                 return status.HTTP_403_FORBIDDEN, f"Forbidden: token not authorized for {SERVICE_NAME}"
             return None, ""

@@ -130,6 +130,50 @@ def test_a_file_that_is_not_an_export_is_refused(tmp_path: Path) -> None:
         build_timeline(path, {NEW})
 
 
+@pytest.mark.parametrize(
+    ("payload", "match"),
+    [
+        ("not json at all", "cannot read the knowledge export"),
+        ([], "must be a JSON object"),
+        ({"items": {}}, "no items list"),
+        ({"items": ["not an object"]}, "item 0 is not a JSON object"),
+    ],
+)
+def test_malformed_export_shapes_are_refused_as_export_errors(tmp_path: Path, payload: Any, match: str) -> None:
+    """A malformed export raises the documented ExportError, never a raw JSON/TypeError."""
+    path = tmp_path / "collected.json"
+    path.write_text(payload if isinstance(payload, str) else json.dumps(payload), encoding="utf-8")
+
+    with pytest.raises(ExportError, match=match):
+        build_timeline(path, {NEW})
+
+
+def test_a_formula_whose_source_is_not_an_object_is_refused(tmp_path: Path) -> None:
+    item = _item("formula-bad-source", "x", NEW, "2026-09-14")
+    item["source"] = "papers/2401.00001v1"
+    path = tmp_path / "collected.json"
+    path.write_text(json.dumps({"items": [item]}), encoding="utf-8")
+
+    with pytest.raises(ExportError, match="no paper_id or locator"):
+        build_timeline(path, {NEW})
+
+
+@pytest.mark.parametrize("latex", [None, "", "   "])
+def test_a_formula_without_latex_is_refused(tmp_path: Path, latex: Any) -> None:
+    item = _item("formula-no-latex", "x", NEW, "2026-09-14")
+    item["latex"] = latex
+    path = tmp_path / "collected.json"
+    path.write_text(json.dumps({"items": [item]}), encoding="utf-8")
+
+    with pytest.raises(ExportError, match="empty LaTeX"):
+        build_timeline(path, {NEW})
+
+
+def test_a_missing_export_file_is_refused_as_an_export_error(tmp_path: Path) -> None:
+    with pytest.raises(ExportError, match="cannot read the knowledge export"):
+        build_timeline(tmp_path / "absent.json", {NEW})
+
+
 def test_the_cli_prints_the_timeline_and_exits_2_on_a_bad_export(export: Path, tmp_path: Path) -> None:
     runner = CliRunner()
 

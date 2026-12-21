@@ -77,3 +77,16 @@ def test_an_edge_naming_a_non_node_is_refused(tmp_path: Path) -> None:
                 },
             )
         )
+
+
+def test_a_missing_graph_file_is_refused_as_a_graph_error(tmp_path: Path) -> None:
+    with pytest.raises(GraphError, match="cannot read the citation graph"):
+        load_graph(tmp_path / "absent.json")
+
+
+def test_a_graph_file_that_is_not_json_is_refused_as_a_graph_error(tmp_path: Path) -> None:
+    path = tmp_path / "graph.json"
+    path.write_text("{not json", encoding="utf-8")
+
+    with pytest.raises(GraphError, match="cannot read the citation graph"):
+        load_graph(path)

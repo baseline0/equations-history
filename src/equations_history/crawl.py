@@ -21,6 +21,7 @@ import tarfile
 import time
 import urllib.error
 import urllib.request
+import zlib
 from collections import Counter
 from collections.abc import Callable, Iterable
 from dataclasses import asdict, dataclass, field
@@ -121,6 +122,9 @@ def tex_sources(bundle: bytes) -> dict[str, str]:
     """The .tex members of an e-print bundle, keyed by member name.
 
     An e-print is a (gzip'd) tar archive, or a single (gzip'd) TeX file, which is returned as ``main.tex``.
+
+    Raises BundleError when the payload is neither, including gzip data that cannot be decompressed
+    (truncated or corrupt): that is a bad bundle, not TeX text.
     """
     try:
         with tarfile.open(fileobj=io.BytesIO(bundle), mode="r:*") as archive:
@@ -132,11 +136,15 @@ def tex_sources(bundle: bytes) -> dict[str, str]:
                 if handle is not None:
                     sources[member.name] = handle.read().decode("utf-8", errors="replace")
             return sources
-    except tarfile.TarError:
+    except (tarfile.TarError, EOFError, zlib.error):
+        # Not a usable tar archive. Fall through to the single-TeX-file forms; a truncated or
+        # corrupt gzip stream is refused below instead of escaping as a raw EOFError/zlib error.
         pass
     try:
         raw = gzip.decompress(bundle)
-    except OSError:
+    except (OSError, EOFError, zlib.error) as error:
+        if bundle[:2] == b"\x1f\x8b":
+            raise BundleError(f"bundle is gzip data that cannot be decompressed: {error}") from error
         raw = bundle
     text = raw.decode("utf-8", errors="replace")
     if "\\" not in text:

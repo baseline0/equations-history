@@ -78,20 +78,27 @@ def _parse_date(value: Any) -> date | None:
 
 def load_formulas(path: Path) -> list[tuple[dict[str, Any], date | None]]:
     """The formula items in a knowledge export, each with its paper's publication date. Malformed items are refused."""
-    payload = json.loads(path.read_text(encoding="utf-8"))
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        raise ExportError(f"{path.name}: cannot read the knowledge export: {error}") from error
+    if not isinstance(payload, dict):
+        raise ExportError(f"{path.name}: the export must be a JSON object; expected the knowledge-export contract")
     if "items" not in payload or not isinstance(payload["items"], list):
         raise ExportError("the export has no items list; expected the knowledge-export contract")
     rows = []
-    for item in payload["items"]:
+    for position, item in enumerate(payload["items"]):
+        if not isinstance(item, dict):
+            raise ExportError(f"item {position} is not a JSON object; expected the knowledge-export contract")
         if item.get("kind") != SCHEMA_KIND:
             continue
         for required in ("id", "latex", "source", "paper_published"):
             if required not in item:
                 raise ExportError(f"formula {item.get('id')!r} is missing {required!r}")
         source = item["source"]
-        if not source.get("paper_id") or not source.get("locator"):
+        if not isinstance(source, dict) or not source.get("paper_id") or not source.get("locator"):
             raise ExportError(f"formula {item['id']!r} has no paper_id or locator")
-        if not str(item["latex"]).strip():
+        if not isinstance(item["latex"], str) or not item["latex"].strip():
             raise ExportError(f"formula {item['id']!r} has empty LaTeX")
         rows.append((item, _parse_date(item["paper_published"])))
     return rows
