@@ -63,3 +63,6 @@ TODO.md
 # ArXiv crawler: cached e-print bundles and the generated equation catalog (review before committing)
 /.cache/
 /crawl-catalog/
+.env
+.env.*
+!.env.example
