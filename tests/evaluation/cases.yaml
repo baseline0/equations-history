@@ -1,0 +1,580 @@
+# Evaluation evidence for equations-history, owned beside its code.
+#
+# Scope: every READ tool the MCP server exposes - list_topics, list_equations,
+# get_equation, list_formula_records, get_formula_record, get_record_bundle,
+# get_record_crosswalk, get_narrative_chunk, get_catalog_manifest - plus the
+# addressable resources. Each tool has at least five cases.
+#
+# This catalog is the declaration; tests/evaluation/test_cases.py is the executable
+# authority and carries exactly one test per case id (checked by parity tests).
+# Cases are deterministic and offline: they use the repository's committed data, or
+# temp directories seeded from it. A case that would need a running service is
+# marked blocked with the reason instead of faking a result.
+#
+# Expected statuses follow the central seed: success | error | blocked.
+
+schema_version: 1
+suite: equations-history-evaluation
+owner: equations-history
+tools:
+  - list_topics
+  - list_equations
+  - get_equation
+  - list_formula_records
+  - get_formula_record
+  - get_record_bundle
+  - get_record_crosswalk
+  - get_narrative_chunk
+  - get_catalog_manifest
+  - resources
+
+cases:
+  # --- list_topics (READ) ---------------------------------------------------
+  - id: list-topics-envelope-shape
+    tool: list_topics
+    description: "list_topics replies with the fleet read envelope and no error"
+    arrange: "none"
+    input: {}
+    expected_status: success
+    expected: {"contract": "fleet.read-envelope", "version": "1.0", "source": "equations-history", "view": "list_topics", "data.topics": {"type": "json_array", "non_empty": true}}
+    rationale: "Every read replies with one envelope: data on success, error on failure, never both."
+
+  - id: list-topics-includes-registered-topics
+    tool: list_topics
+    description: "the topic list names the equation topics the package registers"
+    arrange: "equations package imported, registering every topic"
+    input: {}
+    expected_status: success
+    expected: {"data.topics_contains": ["autoencoders", "bert", "biochemistry", "quantum"]}
+    rationale: "The registry is the one place that lists topics; the tool must expose it, not a hand-kept copy."
+
+  - id: list-topics-matches-registry
+    tool: list_topics
+    description: "the topic list is exactly registry.topics()"
+    arrange: "equations package imported"
+    input: {}
+    expected_status: success
+    expected: {"data.topics": "equals registry.topics()"}
+    rationale: "A divergence between the tool and the registry would make the CLI and MCP disagree."
+
+  - id: list-topics-is-deterministic
+    tool: list_topics
+    description: "two calls with the same state return the same envelope"
+    arrange: "none"
+    input: {}
+    expected_status: success
+    expected: {"first": "equals second"}
+    rationale: "Deterministic reads are cacheable and diffable; registration order must not drift per call."
+
+  - id: list-topics-is-read-only
+    tool: list_topics
+    description: "calling every read tool and reading every resource leaves the data trees byte-identical"
+    arrange: "digest formula-records/, formula-records-full/ and catalogs/ before and after"
+    input: {}
+    expected_status: success
+    expected: {"tree_digest_before": "equals tree_digest_after"}
+    rationale: "The server declares read_only_hint on every tool; a read that mutated committed data would betray it."
+
+  # --- list_equations (READ) ------------------------------------------------
+  - id: list-equations-known-topic
+    tool: list_equations
+    description: "a known topic lists equations with name, title and description"
+    arrange: "none"
+    input: {"topic": "autoencoders"}
+    expected_status: success
+    expected: {"view": "list_equations", "data.topic": "autoencoders", "data.equations": {"type": "json_array", "non_empty": true}, "data.equations[].keys": ["name", "title", "description"]}
+    rationale: "A caller needs a stable name to pass to get_equation, plus enough text to choose it."
+
+  - id: list-equations-every-topic-resolves
+    tool: list_equations
+    description: "every registered topic resolves to a data envelope"
+    arrange: "iterate registry.topics()"
+    input: {"topic": "$each registry topic"}
+    expected_status: success
+    expected: {"data.topic": "equals the requested topic", "data.equations": {"non_empty": true}}
+    rationale: "A registered topic with no listable equations would be a dead end in the registry."
+
+  - id: list-equations-unknown-topic-is-envelope-error
+    tool: list_equations
+    description: "an unknown topic is an envelope error, not a traceback"
+    arrange: "none"
+    input: {"topic": "no-such-topic"}
+    expected_status: error
+    expected: {"view": "list_equations", "error_contains": "unknown topic", "data": "absent"}
+    rationale: "Bad identifiers cross the boundary as errors the caller can branch on."
+
+  - id: list-equations-names-and-descriptions-match-registry
+    tool: list_equations
+    description: "each listed name, title and description equals the registered Equation"
+    arrange: "none"
+    input: {"topic": "bert"}
+    expected_status: success
+    expected: {"names": "equals registry.names(topic)", "title": "equals Equation.name", "description": "equals Equation.description"}
+    rationale: "The tool is a projection of the registry; any edit here would silently shadow the source of truth."
+
+  - id: list-equations-is-deterministic
+    tool: list_equations
+    description: "two calls for one topic return the same envelope"
+    arrange: "none"
+    input: {"topic": "diffusion"}
+    expected_status: success
+    expected: {"first": "equals second"}
+    rationale: "Definition order is stable; a caller may pin the listing."
+
+  # --- get_equation (READ) --------------------------------------------------
+  - id: get-equation-returns-full-record
+    tool: get_equation
+    description: "one equation returns LaTeX, description, history, citations and concepts"
+    arrange: "none"
+    input: {"topic": "autoencoders", "name": "deterministic_encoder"}
+    expected_status: success
+    expected: {"view": "get_equation", "data.topic": "autoencoders", "data.name": "deterministic_encoder", "data.keys": ["title", "latex", "description", "history", "citations", "concepts"], "data.latex": {"type": "string", "non_empty": true}, "data.citations": {"type": "json_array"}}
+    rationale: "The equation text is owned here; citations stay pointers and concepts stay a list."
+
+  - id: get-equation-every-registered-equation-resolves
+    tool: get_equation
+    description: "every topic/name pair the registry holds returns data"
+    arrange: "iterate every registry topic and name"
+    input: {"topic": "$each registry topic", "name": "$each registry name"}
+    expected_status: success
+    expected: {"data.topic": "equals the requested topic", "data.name": "equals the requested name", "error": "absent"}
+    rationale: "A registered equation that cannot be fetched would be unreachable from MCP and the CLI alike."
+
+  - id: get-equation-unknown-topic-is-envelope-error
+    tool: get_equation
+    description: "an unknown topic is reported in the envelope"
+    arrange: "none"
+    input: {"topic": "no-such-topic", "name": "deterministic_encoder"}
+    expected_status: error
+    expected: {"view": "get_equation", "error_contains": "unknown equation", "data": "absent"}
+    rationale: "The topic/name pair is validated before any registry lookup, so an unknown topic never raises KeyError."
+
+  - id: get-equation-unknown-name-is-envelope-error
+    tool: get_equation
+    description: "an unknown equation name is reported in the envelope"
+    arrange: "none"
+    input: {"topic": "autoencoders", "name": "no-such-equation"}
+    expected_status: error
+    expected: {"view": "get_equation", "error_contains": "unknown equation", "data": "absent"}
+    rationale: "Same boundary rule as the unknown topic: a bad name is data, not an exception."
+
+  - id: get-equation-matches-registry-metadata
+    tool: get_equation
+    description: "the full record equals the registered Equation's metadata"
+    arrange: "none"
+    input: {"topic": "quantum", "name": "hadamard_unitary"}
+    expected_status: success
+    expected: {"title": "equals Equation.name", "latex": "equals Equation.latex", "history": "equals Equation.history", "citations": "equals Equation.citations", "concepts": "equals Equation.concepts"}
+    rationale: "A projection that reordered or dropped metadata would break the source-of-truth claim."
+
+  # --- list_formula_records (READ) ------------------------------------------
+  - id: list-formula-records-lists-committed-records
+    tool: list_formula_records
+    description: "the committed formula records are listed"
+    arrange: "formula-records/ and formula-records-full/ as committed"
+    input: {}
+    expected_status: success
+    expected: {"view": "list_formula_records", "data.records_contains": ["michaelis-menten", "specificity"]}
+    rationale: "These are the records the bundle, crosswalk and narrative tools address."
+
+  - id: list-formula-records-envelope-shape
+    tool: list_formula_records
+    description: "the reply is the read envelope with a records list"
+    arrange: "none"
+    input: {}
+    expected_status: success
+    expected: {"contract": "fleet.read-envelope", "version": "1.0", "source": "equations-history", "view": "list_formula_records", "data.records": {"type": "json_array"}}
+    rationale: "Consumers parse the envelope uniformly across every server."
+
+  - id: list-formula-records-ids-are-stable-slugs
+    tool: list_formula_records
+    description: "every listed id is a record-id slug stem"
+    arrange: "none"
+    input: {}
+    expected_status: success
+    expected: {"each": "matches RECORD_ID_RE", "set_contains": ["michaelis-menten", "specificity"]}
+    rationale: "The id is the file stem used for lookups; the same record can appear once per view directory, and order follows path order, so the case checks shape and membership, not uniqueness or sorting."
+
+  - id: list-formula-records-skips-non-records-in-temp-dirs
+    tool: list_formula_records
+    description: "only files that look like formula records are listed"
+    arrange: "temp dirs seeded from committed data plus a sidecar, a core-less object and broken JSON"
+    input: {}
+    expected_status: success
+    expected: {"data.records": ["michaelis-menten", "specificity"]}
+    rationale: "reviews.json, sidecars and unparseable files share the directory; the listing must not offer them as records."
+
+  - id: list-formula-records-empty-when-absent
+    tool: list_formula_records
+    description: "absent record directories list nothing instead of failing"
+    arrange: "temp dirs that do not exist"
+    input: {}
+    expected_status: success
+    expected: {"data.records": []}
+    rationale: "A checkout without assembled records is empty state, not an error."
+
+  - id: list-formula-records-is-deterministic
+    tool: list_formula_records
+    description: "two calls return the same sorted list"
+    arrange: "none"
+    input: {}
+    expected_status: success
+    expected: {"first": "equals second"}
+    rationale: "Sorted output makes the listing diffable across calls."
+
+  # --- get_formula_record (READ) -------------------------------------------
+  - id: get-formula-record-prefers-the-full-record
+    tool: get_formula_record
+    description: "the full provenance record wins when both views exist"
+    arrange: "formula-records-full/michaelis-menten.json exists"
+    input: {"record_id": "michaelis-menten"}
+    expected_status: success
+    expected: {"view": "get_formula_record", "data.provenance_complete": true, "data.validation_errors": [], "data.record.provenance.code.file": "templates/biochemistry/src/model.py"}
+    rationale: "A caller asking for provenance wants the unstripped stored record; the public view is the fallback."
+
+  - id: get-formula-record-falls-back-to-the-public-view
+    tool: get_formula_record
+    description: "with no full record the public view is returned and flagged incomplete"
+    arrange: "temp public dir with the committed public record; empty full dir"
+    input: {"record_id": "michaelis-menten"}
+    expected_status: success
+    expected: {"data.provenance_complete": false, "data.record.provenance.code": {"repo": "math-trace"}, "data.validation_errors_contains": "provenance/code: 'file' is a required property"}
+    rationale: "The public view strips file and source_line, so the validator reports them: the flag and the errors agree instead of hiding the gap."
+
+  - id: get-formula-record-reports-validation-errors
+    tool: get_formula_record
+    description: "a stored record that violates the contract is returned with its violations"
+    arrange: "temp record with a core block but no required fields"
+    input: {"record_id": "broken-record"}
+    expected_status: success
+    expected: {"data.validation_errors": {"type": "json_array", "non_empty": true}}
+    rationale: "Offline traceability checks need the record and the complaint together, not a swallowed failure."
+
+  - id: get-formula-record-rejects-an-invalid-id
+    tool: get_formula_record
+    description: "a non-slug id is refused before any file lookup"
+    arrange: "none"
+    input: {"record_id": "Not A Slug"}
+    expected_status: error
+    expected: {"view": "get_formula_record", "error_contains": "invalid formula record id", "data": "absent"}
+    rationale: "The id becomes a path component; validating it prevents traversal and gives a clear message."
+
+  - id: get-formula-record-reports-an-unknown-id
+    tool: get_formula_record
+    description: "a well-formed id with no file is an envelope error"
+    arrange: "none"
+    input: {"record_id": "no-such-record"}
+    expected_status: error
+    expected: {"view": "get_formula_record", "error_contains": "unknown formula record", "data": "absent"}
+    rationale: "Unknown is a normal miss the caller handles, not a crash."
+
+  - id: get-formula-record-reports-unreadable-json
+    tool: get_formula_record
+    description: "a record file that is not JSON is reported, not raised"
+    arrange: "temp public dir with bad-record.json containing invalid JSON"
+    input: {"record_id": "bad-record"}
+    expected_status: error
+    expected: {"view": "get_formula_record", "error_contains": "cannot read formula record", "data": "absent"}
+    rationale: "Corruption is a fact to report in the envelope so a caller can quarantine the record."
+
+  # --- get_record_bundle (READ) --------------------------------------------
+  - id: get-record-bundle-joins-record-identity-and-review
+    tool: get_record_bundle
+    description: "the bundle joins the record, derived identity, verification and its review pin"
+    arrange: "committed record, sidecar-less full view and reviews.json"
+    input: {"record_id": "michaelis-menten"}
+    expected_status: success
+    expected: {"data.schema_version": "1.0", "data.record_id": "michaelis-menten", "data.record_sha256": {"type": "string", "length": 64}, "data.identity.keys": ["record_id", "slug", "expr_hash", "math_trace_id", "rag_record_key", "knowledge_id", "stacks_tag"], "data.review.current": true, "data.narrative_text_starts_with": "[formula "}
+    rationale: "The bundle is the additive view consumers need; the review pin must say whether it is still current."
+
+  - id: get-record-bundle-rejects-an-invalid-id
+    tool: get_record_bundle
+    description: "a non-slug id is refused before any file lookup"
+    arrange: "none"
+    input: {"record_id": "Not A Slug"}
+    expected_status: error
+    expected: {"view": "get_record_bundle", "error_contains": "invalid formula record id", "data": "absent"}
+    rationale: "Same boundary rule as get_formula_record: validate before touching the filesystem."
+
+  - id: get-record-bundle-reports-an-unknown-record
+    tool: get_record_bundle
+    description: "an unknown record is an envelope error"
+    arrange: "none"
+    input: {"record_id": "no-such-record"}
+    expected_status: error
+    expected: {"view": "get_record_bundle", "error_contains": "unknown formula record", "data": "absent"}
+    rationale: "CatalogError is translated to the envelope so a miss never leaks a traceback."
+
+  - id: get-record-bundle-refuses-a-record-that-fails-its-contract
+    tool: get_record_bundle
+    description: "a malformed stored record is refused by the bundle build"
+    arrange: "temp full dir with broken-record.json missing required fields"
+    input: {"record_id": "broken-record"}
+    expected_status: error
+    expected: {"view": "get_record_bundle", "error_contains": "broken-record", "data": "absent"}
+    rationale: "A bundle is only trustworthy when the record satisfies its own contract; the error names the record."
+
+  - id: get-record-bundle-refuses-a-malformed-extension
+    tool: get_record_bundle
+    description: "an extension sidecar that violates its schema is refused"
+    arrange: "temp full dir with a valid record and michaelis-menten.ext.json with a bad record_sha256"
+    input: {"record_id": "michaelis-menten"}
+    expected_status: error
+    expected: {"view": "get_record_bundle", "error_contains": "ext.json", "data": "absent"}
+    rationale: "A sidecar is additive only when valid; a malformed one must not be silently ignored."
+
+  - id: get-record-bundle-is-deterministic
+    tool: get_record_bundle
+    description: "two bundles of one record are equal"
+    arrange: "none"
+    input: {"record_id": "specificity"}
+    expected_status: success
+    expected: {"first": "equals second"}
+    rationale: "The digest and identity are derived canonically, so the bundle is a stable artifact."
+
+  # --- get_record_crosswalk (READ) ----------------------------------------
+  - id: get-record-crosswalk-derives-stable-ids
+    tool: get_record_crosswalk
+    description: "the crosswalk exposes the ids that tie the record to sibling tools"
+    arrange: "committed record"
+    input: {"record_id": "michaelis-menten"}
+    expected_status: success
+    expected: {"view": "get_record_crosswalk", "data.record_id": "michaelis-menten", "data.slug": "michaelis-menten", "data.math_trace_id": "math-trace/michaelis_menten", "data.rag_record_key": "slug:michaelis-menten", "data.knowledge_id": "formula-michaelis-menten", "data.stacks_tag": null}
+    rationale: "Every id is derived, never hand-maintained, so consumers can join on it."
+
+  - id: get-record-crosswalk-matches-the-bundle-identity
+    tool: get_record_crosswalk
+    description: "the crosswalk equals the bundle's identity block"
+    arrange: "none"
+    input: {"record_id": "specificity"}
+    expected_status: success
+    expected: {"data": "equals {record_id, **bundle.identity}"}
+    rationale: "Two views of one derivation must not diverge."
+
+  - id: get-record-crosswalk-rejects-an-invalid-id
+    tool: get_record_crosswalk
+    description: "a non-slug id is refused"
+    arrange: "none"
+    input: {"record_id": "../etc/passwd"}
+    expected_status: error
+    expected: {"view": "get_record_crosswalk", "error_contains": "invalid formula record id", "data": "absent"}
+    rationale: "The id is a path component; traversal-shaped input is an error."
+
+  - id: get-record-crosswalk-reports-an-unknown-record
+    tool: get_record_crosswalk
+    description: "an unknown record is an envelope error"
+    arrange: "none"
+    input: {"record_id": "no-such-record"}
+    expected_status: error
+    expected: {"view": "get_record_crosswalk", "error_contains": "unknown formula record", "data": "absent"}
+    rationale: "Same CatalogError translation as the other bundle views."
+
+  - id: get-record-crosswalk-carries-extension-ids
+    tool: get_record_crosswalk
+    description: "ids supplied by a valid extension sidecar reach the crosswalk"
+    arrange: "temp full dir with a valid record and an extension carrying expr_hash and math_trace_id"
+    input: {"record_id": "michaelis-menten"}
+    expected_status: success
+    expected: {"data.expr_hash": "sha256:bbbb...", "data.math_trace_id": "math-trace/from-extension", "data.rag_record_key": "sha256:bbbb..."}
+    rationale: "The extension is where math-trace adds identity the base record lacks; the crosswalk must prefer it."
+
+  # --- get_narrative_chunk (READ) -----------------------------------------
+  - id: get-narrative-chunk-carries-identity-and-text
+    tool: get_narrative_chunk
+    description: "the chunk has a record key, a record digest and chunk-ready text"
+    arrange: "committed record"
+    input: {"record_id": "michaelis-menten"}
+    expected_status: success
+    expected: {"view": "get_narrative_chunk", "data.record_id": "michaelis-menten", "data.record_key": "slug:michaelis-menten", "data.record_digest": {"type": "string", "length": 64}, "data.text_starts_with": "[formula slug:michaelis-menten]", "data.text_contains": "Equation: "}
+    rationale: "tool-rag indexes the text; the key and digest let it refresh without a PDF."
+
+  - id: get-narrative-chunk-digest-matches-the-bundle
+    tool: get_narrative_chunk
+    description: "the chunk digest equals the bundle's record_sha256"
+    arrange: "none"
+    input: {"record_id": "specificity"}
+    expected_status: success
+    expected: {"data.record_digest": "equals bundle.record_sha256"}
+    rationale: "The digest is the content identity shared by the bundle and RAG paths."
+
+  - id: get-narrative-chunk-includes-narrative-context
+    tool: get_narrative_chunk
+    description: "history, concepts, citations and location are in the chunk"
+    arrange: "committed record with a full provenance view"
+    input: {"record_id": "michaelis-menten"}
+    expected_status: success
+    expected: {"data.text_contains_all": ["Location: ", "Concepts: ", "Context: ", "Citations: "]}
+    rationale: "A chunk without its narrative context is just the equation; the context is the point."
+
+  - id: get-narrative-chunk-rejects-an-invalid-id
+    tool: get_narrative_chunk
+    description: "a non-slug id is refused"
+    arrange: "none"
+    input: {"record_id": "Not A Slug"}
+    expected_status: error
+    expected: {"view": "get_narrative_chunk", "error_contains": "invalid formula record id", "data": "absent"}
+    rationale: "Validation precedes the filesystem read."
+
+  - id: get-narrative-chunk-reports-an-unknown-record
+    tool: get_narrative_chunk
+    description: "an unknown record is an envelope error"
+    arrange: "none"
+    input: {"record_id": "no-such-record"}
+    expected_status: error
+    expected: {"view": "get_narrative_chunk", "error_contains": "unknown formula record", "data": "absent"}
+    rationale: "A miss stays in the envelope so the RAG indexer can skip it."
+
+  # --- get_catalog_manifest (READ) ----------------------------------------
+  - id: get-catalog-manifest-returns-a-pinned-snapshot
+    tool: get_catalog_manifest
+    description: "a known catalog returns its source, commit and sha256 pin"
+    arrange: "none"
+    input: {"catalog": "biochemistry"}
+    expected_status: success
+    expected: {"view": "get_catalog_manifest", "data.catalog": "biochemistry", "data.manifest.source": {"type": "string", "non_empty": true}, "data.manifest.source_commit": {"type": "string", "non_empty": true}, "data.manifest.sha256": {"type": "string", "length": 64}}
+    rationale: "The pin is the whole interface to math-trace; without it a snapshot is anonymous."
+
+  - id: get-catalog-manifest-every-committed-catalog-resolves
+    tool: get_catalog_manifest
+    description: "every committed catalog manifest is addressable"
+    arrange: "iterate src/equations_history/catalogs/*.manifest.json"
+    input: {"catalog": "$each catalog name"}
+    expected_status: success
+    expected: {"data.catalog": "equals the requested catalog", "data.manifest": {"type": "object"}}
+    rationale: "A manifest on disk that the tool cannot name is dead data."
+
+  - id: get-catalog-manifest-matches-the-catalog-bytes
+    tool: get_catalog_manifest
+    description: "each manifest's sha256 equals the catalog file it pins"
+    arrange: "hash catalogs/<name>.json"
+    input: {"catalog": "$each catalog name"}
+    expected_status: success
+    expected: {"manifest.sha256": "equals sha256(catalog bytes)"}
+    rationale: "The snapshot integrity contract says the pin must describe the bytes actually loaded."
+
+  - id: get-catalog-manifest-rejects-an-invalid-name
+    tool: get_catalog_manifest
+    description: "a name that is not a slug is refused before any path is built"
+    arrange: "none"
+    input: {"catalog": "../secret"}
+    expected_status: error
+    expected: {"view": "get_catalog_manifest", "error_contains": "invalid catalog name", "data": "absent"}
+    rationale: "The catalog name becomes a path component; traversal-shaped input must never resolve."
+
+  - id: get-catalog-manifest-reports-an-unknown-catalog
+    tool: get_catalog_manifest
+    description: "a well-formed name with no manifest is an envelope error"
+    arrange: "none"
+    input: {"catalog": "no-such-catalog"}
+    expected_status: error
+    expected: {"view": "get_catalog_manifest", "error_contains": "unknown catalog", "data": "absent"}
+    rationale: "Unknown is a normal miss the caller handles."
+
+  - id: get-catalog-manifest-reports-a-malformed-manifest
+    tool: get_catalog_manifest
+    description: "a manifest that is not JSON is reported, not raised"
+    arrange: "temp catalog dir with broken.manifest.json containing invalid JSON"
+    input: {"catalog": "broken"}
+    expected_status: error
+    expected: {"view": "get_catalog_manifest", "error_contains": "cannot read manifest", "data": "absent"}
+    rationale: "Corruption crosses the boundary as an envelope error."
+
+  # --- resources -----------------------------------------------------------
+  - id: resource-topics-matches-the-tool
+    tool: resources
+    description: "equations://topics serves the same envelope as list_topics"
+    arrange: "none"
+    input: {"uri": "equations://topics"}
+    expected_status: success
+    expected: {"mime_type": "application/json", "payload": "equals list_topics()"}
+    rationale: "A resource is an addressable view of the same read; it must not fork the answer."
+
+  - id: resource-records-index-matches-the-tool
+    tool: resources
+    description: "records://index serves the same envelope as list_formula_records"
+    arrange: "none"
+    input: {"uri": "records://index"}
+    expected_status: success
+    expected: {"mime_type": "application/json", "payload": "equals list_formula_records()"}
+    rationale: "Same read, two addresses."
+
+  - id: resource-reviews-envelope
+    tool: resources
+    description: "records://reviews serves the review pins in the read envelope"
+    arrange: "formula-records/reviews.json as committed"
+    input: {"uri": "records://reviews"}
+    expected_status: success
+    expected: {"view": "reviews", "data": "equals read_reviews()", "contract": "fleet.read-envelope"}
+    rationale: "The review pins are the publication gate; exposing them read-only is the point of the resource."
+
+  - id: resource-equation-template-matches-the-tool
+    tool: resources
+    description: "equations://equation/{topic}/{name} matches get_equation"
+    arrange: "none"
+    input: {"uri": "equations://equation/autoencoders/deterministic_encoder"}
+    expected_status: success
+    expected: {"mime_type": "application/json", "payload": "equals get_equation(topic, name)"}
+    rationale: "The template is a URI form of the tool call; any difference is a bug."
+
+  - id: resource-bundle-template-matches-the-tool
+    tool: resources
+    description: "records://formula/{record_id}/bundle matches get_record_bundle"
+    arrange: "none"
+    input: {"uri": "records://formula/michaelis-menten/bundle"}
+    expected_status: success
+    expected: {"mime_type": "application/json", "payload": "equals get_record_bundle(record_id)"}
+    rationale: "The bundle resource must not drift from the bundle tool."
+
+  - id: resource-crosswalk-template-matches-the-tool
+    tool: resources
+    description: "records://formula/{record_id}/crosswalk matches get_record_crosswalk"
+    arrange: "none"
+    input: {"uri": "records://formula/michaelis-menten/crosswalk"}
+    expected_status: success
+    expected: {"mime_type": "application/json", "payload": "equals get_record_crosswalk(record_id)"}
+    rationale: "The crosswalk resource must not drift from the crosswalk tool."
+
+  - id: resource-narrative-is-plain-text
+    tool: resources
+    description: "records://formula/{record_id}/narrative serves the chunk text, not JSON"
+    arrange: "none"
+    input: {"uri": "records://formula/michaelis-menten/narrative"}
+    expected_status: success
+    expected: {"mime_type": "text/plain", "payload_starts_with": "[formula ", "payload_contains": "Equation: ", "payload_is_json": false}
+    rationale: "RAG indexes plain text; wrapping it in JSON would force every consumer to unwrap it."
+
+  - id: resource-narrative-error-stays-machine-readable
+    tool: resources
+    description: "a missing record on the narrative resource returns the JSON error envelope"
+    arrange: "none"
+    input: {"uri": "records://formula/no-such-record/narrative"}
+    expected_status: error
+    expected: {"mime_type": "text/plain", "payload.view": "get_narrative_chunk", "payload.error_contains": "unknown formula record"}
+    rationale: "Even the plain-text resource keeps failures machine-readable instead of raising."
+
+  - id: resource-manifest-template-matches-the-tool
+    tool: resources
+    description: "records://manifest/{catalog} matches get_catalog_manifest"
+    arrange: "none"
+    input: {"uri": "records://manifest/biochemistry"}
+    expected_status: success
+    expected: {"mime_type": "application/json", "payload": "equals get_catalog_manifest(catalog)"}
+    rationale: "The manifest resource must not drift from the manifest tool."
+
+  - id: resource-surface-is-complete-and-read-only
+    tool: resources
+    description: "the server exposes exactly the nine read tools and the eight resource addresses, all read-only"
+    arrange: "build_server()"
+    input: {}
+    expected_status: success
+    expected: {"tools": "equals the nine READ_TOOLS", "annotations.read_only_hint": "true for every tool", "resources": ["equations://topics", "records://index", "records://reviews"], "templates": {"type": "json_array", "length": 5}}
+    rationale: "The surface is the contract: an accidental write tool or a dropped resource would be visible here."
+
+  - id: resource-http-transport-is-blocked
+    tool: resources
+    description: "a streamable-http round trip over /mcp"
+    arrange: "would need a running equations-history-serve process on port 8080"
+    input: {"uri": "http://localhost:8080/mcp"}
+    expected_status: blocked
+    expected: {"reason": "the streamable-http transport needs a running equations-history-serve service at /mcp; this evaluation reads resources in-process and starts no service"}
+    rationale: "The transport is a service-level concern; the in-process resource reads already cover the payload contract, so the missing service is recorded instead of faked."

@@ -18,7 +18,8 @@ if Path(sys.prefix).resolve() != _PROJECT_VENV:
 # Why: each test file lives in the tier folder that names it, and the folder gives the tier marker. The fleet
 # placement check reads this tuple to know which folders are tiers. Same convention as cv.
 TESTS_ROOT = Path(os.path.dirname(os.path.abspath(__file__)))
-TIER_MARKERS = ("unit", "integration", "contract", "host", "e2e")
+# evaluation/ holds the MCP evaluation evidence: deterministic, offline, one test per catalog case.
+TIER_MARKERS = ("unit", "integration", "contract", "host", "e2e", "evaluation")
 
 
 def pytest_configure(config: pytest.Config) -> None:

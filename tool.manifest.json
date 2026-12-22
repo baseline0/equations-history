@@ -26,5 +26,7 @@
   "probes": {
     "liveness": "/healthz",
     "readiness": "/readyz"
-  }
+  },
+  "eval_cases": "tests/evaluation/cases.yaml",
+  "evidence": ["tests/evaluation/test_cases.py"]
 }
