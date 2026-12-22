@@ -158,6 +158,28 @@ def test_a_formula_whose_source_is_not_an_object_is_refused(tmp_path: Path) -> N
         build_timeline(path, {NEW})
 
 
+@pytest.mark.parametrize("field", ["paper_id", "locator"])
+def test_a_non_string_source_field_is_refused_rather_than_crashing_membership(tmp_path: Path, field: str) -> None:
+    """A list-valued source field is unhashable: set membership would raise TypeError, not ExportError."""
+    item = _item("formula-bad-source-field", "x", NEW, "2026-09-14")
+    item["source"][field] = ["not", "hashable"]
+    path = tmp_path / "collected.json"
+    path.write_text(json.dumps({"items": [item]}), encoding="utf-8")
+
+    with pytest.raises(ExportError, match="no paper_id or locator"):
+        build_timeline(path, {NEW})
+
+
+def test_a_non_string_item_id_is_refused(tmp_path: Path) -> None:
+    item = _item("formula-bad-id", "x", NEW, "2026-09-14")
+    item["id"] = ["not", "hashable"]
+    path = tmp_path / "collected.json"
+    path.write_text(json.dumps({"items": [item]}), encoding="utf-8")
+
+    with pytest.raises(ExportError, match="id must be a non-empty string"):
+        build_timeline(path, {NEW})
+
+
 @pytest.mark.parametrize("latex", [None, "", "   "])
 def test_a_formula_without_latex_is_refused(tmp_path: Path, latex: Any) -> None:
     item = _item("formula-no-latex", "x", NEW, "2026-09-14")

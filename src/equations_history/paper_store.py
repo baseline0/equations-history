@@ -5,6 +5,12 @@ never imports tool_lit_review: the on-disk layout is the only interface. The lic
 the contract requires, so a manifest that the writer's gate let through is still refused on read.
 
 Reads only. Writers own put_blob and set_latest; a reader never writes to the store.
+
+## Specification Map
+
+| Rule or Invariant | Authority | Enforcement |
+|---|---|---|
+| Every manifest contract violation, including a non-string `status`, is refused as `BrokenPaperError` and never escapes as a raw `TypeError` | paper-store contract (`fleet-coordination/contracts/paper-store/FORMAT.md`) | `_parse_manifest`; `tests/unit/test_paper_store.py::test_manifest_with_a_non_string_status_is_broken_not_a_type_error` |
 """
 
 from __future__ import annotations
@@ -123,8 +129,9 @@ def _parse_manifest(data: dict[str, Any], *, arxiv_id: str, source: Path) -> Man
         value = data[name]
         if value is not None and not (isinstance(value, str) and _SHA256.fullmatch(value)):
             raise broken(f"{name} must be a lowercase sha256 hex string or null")
-    if data["status"] not in STATUSES:
-        raise broken(f"status {data['status']!r} is not one of {', '.join(sorted(STATUSES))}")
+    status = data["status"]
+    if not isinstance(status, str) or status not in STATUSES:
+        raise broken(f"status {status!r} is not one of {', '.join(sorted(STATUSES))}")
     try:
         fetched = datetime.fromisoformat(data["fetched_at"])
     except ValueError as exc:

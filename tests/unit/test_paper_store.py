@@ -120,6 +120,14 @@ def test_manifest_without_a_licence_field_is_refused_as_restricted(tmp_path: Pat
         PaperStore(tmp_path).read_manifest(ARXIV)
 
 
+def test_manifest_with_a_non_string_status_is_broken_not_a_type_error(tmp_path: Path) -> None:
+    """A list-valued status is unhashable: frozenset membership would raise TypeError, not BrokenPaperError."""
+    _write_paper(tmp_path, _manifest(status=["saved"]))
+
+    with pytest.raises(BrokenPaperError, match="status"):
+        PaperStore(tmp_path).read_manifest(ARXIV)
+
+
 def test_topic_lists_its_papers_and_a_shared_paper_appears_under_both(tmp_path: Path) -> None:
     first, second = "2610.23820", "2610.00001"
     _write_paper(tmp_path, _manifest(), arxiv_id=first)

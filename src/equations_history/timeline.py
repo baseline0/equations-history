@@ -9,6 +9,12 @@ Design Intent:
   entry, and the report says so rather than merging it.
 - Items whose paper has no recorded publication date go in an explicit "unknown date" bucket, after every dated entry.
   They are never placed by guessing a date.
+
+## Specification Map
+
+| Rule or Invariant | Authority | Enforcement |
+|---|---|---|
+| A formula item's `id`, `source.paper_id` and `source.locator` are non-empty strings; any malformed item raises `ExportError`, never a raw `TypeError` from set membership | knowledge-export contract (`fleet-coordination/contracts/knowledge-export/FORMAT.md`) | `load_formulas`; `tests/unit/test_timeline.py::test_a_non_string_source_field_is_refused_rather_than_crashing_membership`, `test_a_non_string_item_id_is_refused` |
 """
 
 from __future__ import annotations
@@ -95,8 +101,16 @@ def load_formulas(path: Path) -> list[tuple[dict[str, Any], date | None]]:
         for required in ("id", "latex", "source", "paper_published"):
             if required not in item:
                 raise ExportError(f"formula {item.get('id')!r} is missing {required!r}")
+        if not isinstance(item["id"], str) or not item["id"]:
+            raise ExportError(f"formula {item['id']!r}: id must be a non-empty string")
         source = item["source"]
-        if not isinstance(source, dict) or not source.get("paper_id") or not source.get("locator"):
+        if (
+            not isinstance(source, dict)
+            or not isinstance(source.get("paper_id"), str)
+            or not source["paper_id"]
+            or not isinstance(source.get("locator"), str)
+            or not source["locator"]
+        ):
             raise ExportError(f"formula {item['id']!r} has no paper_id or locator")
         if not isinstance(item["latex"], str) or not item["latex"].strip():
             raise ExportError(f"formula {item['id']!r} has empty LaTeX")
