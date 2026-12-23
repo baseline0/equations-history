@@ -35,11 +35,11 @@ This document catalogs high-value topics to add to equations-history, with curat
 #### Phase 5b: Data Compression & Source Coding (Chapter 5)
 **Why:** Connects to autoencoder compression pipeline and rate-distortion theory.
 
-- [ ] **Kraft Inequality** — Necessary condition for prefix codes
-- [ ] **Huffman Code Length** — Average codeword length
-- [ ] **Arithmetic Coding** — Near-optimal compression
-- [ ] **Rate-Distortion Theorem** — D(R): minimum distortion at rate R
-- [ ] **Blahut-Arimoto Algorithm** — Iterative computation of rate-distortion
+- [x] **Kraft Inequality** — Necessary condition for prefix codes
+- [x] **Huffman Code Length** — Average codeword length
+- [x] **Arithmetic Coding** — Near-optimal compression
+- [x] **Rate-Distortion Theorem** — D(R): minimum distortion at rate R
+- [x] **Blahut-Arimoto Algorithm** — Iterative computation of rate-distortion
 
 **Cross-links to ML:**
 - Autoencoders as lossy compression
@@ -184,8 +184,9 @@ class TopicEquations:
 - ✅ **Entropy & Information Theory** (6 equations)
 - ✅ **Optimizers, Regularization, Loss Functions, Diffusion** (6-7 equations each)
 - ✅ **Attention Variants** (7 equations)
+- ✅ **Source Coding** (5 equations)
 - ✅ **Mechanical ↔ RLC Equivalence** (Lean proofs)
-- ⏳ **Next Phase:** source coding and channel capacity
+- ⏳ **Next Phase:** channel capacity
 
 ---
 

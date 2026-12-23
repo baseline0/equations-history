@@ -79,6 +79,16 @@ def test_the_attention_taxonomy_is_served() -> None:
     assert any(related["target_name"] == "softmax_attention" for related in body["related_equations"])
 
 
+def test_the_source_coding_taxonomy_is_served() -> None:
+    """A registered source-coding taxonomy is reachable and lists its related equations."""
+    response = client.get("/api/taxonomy/information_theory/source_coding/kraft_inequality")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["domain"] == "information_theory"
+    assert any(related["target_name"] == "huffman_coding" for related in body["related_equations"])
+
+
 def test_an_unknown_taxonomy_is_a_404() -> None:
     response = client.get("/api/taxonomy/deep_learning/attention/no_such_equation")
 

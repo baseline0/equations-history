@@ -6,6 +6,7 @@ from .examples import (
     MECHANICAL_OSCILLATOR_TAXONOMY,
     RLC_CIRCUIT,
     RLC_CIRCUIT_TAXONOMY,
+    SOURCE_CODING_TAXONOMIES,
 )
 from .models import EquationTaxonomy, Relation, TaxonomyIdentifier
 
@@ -14,6 +15,7 @@ EQUATION_REGISTRY: dict[str, EquationTaxonomy] = {
     MECHANICAL_OSCILLATOR.full_id(): MECHANICAL_OSCILLATOR_TAXONOMY,
     RLC_CIRCUIT.full_id(): RLC_CIRCUIT_TAXONOMY,
     **ATTENTION_TAXONOMIES,
+    **SOURCE_CODING_TAXONOMIES,
 }
 
 

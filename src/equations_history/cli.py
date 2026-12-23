@@ -11,6 +11,7 @@ Commands mirror the equation structure:
   learn loss-functions           # List all loss function equations
   learn diffusion                # List all diffusion model equations
   learn entropy                  # List all entropy and information equations
+  learn source-coding            # List all source coding equations
   learn quantum                  # List all quantum computing equations
   learn biochemistry             # List all enzyme-kinetics equations (from math-trace)
 
@@ -123,6 +124,19 @@ TOPIC_CLI: dict[str, TopicCLI] = {
         banner="ENTROPY & INFORMATION",
         summary="Entropy and information equations: entropy, mutual information, KL divergence, Jensen's inequality.",
         topic_help="Specific equation (entropy, conditional_entropy, joint_entropy, mutual_information, relative_entropy, jensens_inequality), or all to list every topic",
+    ),
+    "source_coding": TopicCLI(
+        command="source-coding",
+        heading="Source Coding Equations",
+        banner="SOURCE CODING",
+        summary=(
+            "Source coding equations: Kraft's inequality, Huffman code length, arithmetic coding, "
+            "rate-distortion, and Blahut-Arimoto."
+        ),
+        topic_help=(
+            "Specific equation (kraft_inequality, huffman_code_length, arithmetic_coding, "
+            "rate_distortion, blahut_arimoto), or all to list every topic"
+        ),
     ),
     "quantum": TopicCLI(
         command="quantum",

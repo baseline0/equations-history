@@ -130,6 +130,7 @@ API_ROUTES: dict[str, ApiRoute] = {
     "loss_functions": ApiRoute(segment="loss-functions", stem="loss_function", label="loss function"),
     "diffusion": ApiRoute(segment="diffusion", stem="diffusion", label="diffusion model"),
     "entropy": ApiRoute(segment="entropy", stem="entropy", label="entropy"),
+    "source_coding": ApiRoute(segment="source-coding", stem="source_coding", label="source coding"),
     "quantum": ApiRoute(segment="quantum", stem="quantum", label="quantum computing"),
     "biochemistry": ApiRoute(segment="biochemistry", stem="biochemistry", label="biochemistry"),
 }

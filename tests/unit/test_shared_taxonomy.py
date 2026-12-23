@@ -5,16 +5,22 @@ import pytest
 from equations_history.shared_taxonomy.examples import (
     ALIBI_BIAS,
     ATTENTION_TAXONOMIES,
+    BLAHUT_ARIMOTO,
     GROUPED_QUERY_ATTENTION,
+    HUFFMAN_CODING,
+    KRAFT_INEQUALITY,
     MECH_RLC_RELATION,
     MECHANICAL_OSCILLATOR,
     MECHANICAL_OSCILLATOR_TAXONOMY,
     MULTI_QUERY_ATTENTION,
+    RATE_DISTORTION,
     RELATIVE_POSITION_BIAS,
     RLC_CIRCUIT,
     RLC_CIRCUIT_TAXONOMY,
     ROTARY_POSITION_EMBEDDING,
     SOFTMAX_ATTENTION,
+    SOURCE_CODING,
+    SOURCE_CODING_TAXONOMIES,
 )
 from equations_history.shared_taxonomy.models import (
     EquationTaxonomy,
@@ -344,4 +350,42 @@ class TestAttentionTaxonomies:
             RelationshipKind.PREREQUISITE,
             RelationshipKind.APPLICATION,
             RelationshipKind.SHARED_STRUCTURE,
+        }
+
+
+class TestSourceCodingTaxonomies:
+    """The source-coding taxonomies are registered, filterable and related on both endpoints."""
+
+    def test_every_source_coding_taxonomy_is_registered(self) -> None:
+        for full_id, taxonomy in SOURCE_CODING_TAXONOMIES.items():
+            assert get_equation(taxonomy.identifier) is taxonomy, full_id
+
+    def test_information_theory_domain_filter_returns_them(self) -> None:
+        registered = {tax.identifier.full_id() for tax in list_equations_by_domain("information_theory")}
+        assert registered == set(SOURCE_CODING_TAXONOMIES)
+
+    @pytest.mark.parametrize(
+        ("source", "target"),
+        [
+            (KRAFT_INEQUALITY, HUFFMAN_CODING),
+            (RATE_DISTORTION, SOURCE_CODING),
+            (BLAHUT_ARIMOTO, RATE_DISTORTION),
+        ],
+    )
+    def test_relations_are_reachable_from_both_endpoints(
+        self, source: TaxonomyIdentifier, target: TaxonomyIdentifier
+    ) -> None:
+        assert target in get_related_equations(source)
+        assert source in get_related_equations(target)
+
+    def test_relation_kinds_cover_the_source_coding_family(self) -> None:
+        kinds = {
+            relation.relationship.kind
+            for relation in list_all_relations()
+            if relation.source.domain == "information_theory"
+        }
+        assert kinds == {
+            RelationshipKind.PREREQUISITE,
+            RelationshipKind.SHARED_STRUCTURE,
+            RelationshipKind.APPLICATION,
         }

@@ -11,6 +11,7 @@ from .entropy import EntropyEquations
 from .loss_functions import LossFunctionEquations
 from .optimizers import OptimizerEquations
 from .regularization import RegularizationEquations
+from .source_coding import SourceCodingEquations
 
 __all__ = [
     "AttentionEquations",
@@ -21,4 +22,5 @@ __all__ = [
     "LossFunctionEquations",
     "DiffusionEquations",
     "EntropyEquations",
+    "SourceCodingEquations",
 ]

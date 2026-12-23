@@ -446,3 +446,195 @@ ATTENTION_TAXONOMIES = {
 for _relation in ATTENTION_RELATIONS:
     ATTENTION_TAXONOMIES[_relation.source.full_id()].relations.append(_relation)
     ATTENTION_TAXONOMIES[_relation.target.full_id()].relations.append(_relation)
+
+
+# ============================================================================
+# Source coding (information theory)
+# ============================================================================
+
+SOURCE_CODING = TaxonomyIdentifier(domain="information_theory", family="source_coding", name="source_coding")
+KRAFT_INEQUALITY = TaxonomyIdentifier(domain="information_theory", family="source_coding", name="kraft_inequality")
+HUFFMAN_CODING = TaxonomyIdentifier(domain="information_theory", family="source_coding", name="huffman_coding")
+ARITHMETIC_CODING = TaxonomyIdentifier(domain="information_theory", family="source_coding", name="arithmetic_coding")
+RATE_DISTORTION = TaxonomyIdentifier(domain="information_theory", family="source_coding", name="rate_distortion")
+BLAHUT_ARIMOTO = TaxonomyIdentifier(domain="information_theory", family="source_coding", name="blahut_arimoto")
+
+
+SOURCE_CODING_TAXONOMY = EquationTaxonomy(
+    identifier=SOURCE_CODING,
+    mathematical_form=MathematicalForm(primary="inequality", linearity="nonlinear", variables="discrete"),
+    physical_role=["information_measure", "constraint"],
+    structural_features=["input_output", "asymptotic"],
+    domain="information_theory",
+    structural_families=["SourceCoding"],
+    discovered_by="Shannon",
+    year_discovered=1948,
+    references=["Shannon, C. E. (1948). A mathematical theory of communication. Bell System Technical Journal, 27."],
+    notes="The compression of a source into a code, lossless (entropy bound) or lossy (rate-distortion bound).",
+)
+
+KRAFT_INEQUALITY_TAXONOMY = EquationTaxonomy(
+    identifier=KRAFT_INEQUALITY,
+    mathematical_form=MathematicalForm(primary="inequality", linearity="nonlinear", variables="discrete"),
+    physical_role=["constraint", "existence_condition"],
+    structural_features=["combinatorial", "necessary_and_sufficient"],
+    domain="information_theory",
+    structural_families=["SourceCoding", "PrefixCode"],
+    discovered_by="Kraft",
+    year_discovered=1949,
+    references=[
+        "Kraft, L. G. (1949). A Device for Quantizing, Grouping, and Coding Amplitude Modulated Pulses. "
+        "M.S. thesis, MIT. hdl:1721.1/12390."
+    ],
+    notes="A length vector admits a D-ary prefix code exactly when sum D^(-ell_i) <= 1.",
+)
+
+HUFFMAN_CODING_TAXONOMY = EquationTaxonomy(
+    identifier=HUFFMAN_CODING,
+    mathematical_form=MathematicalForm(primary="optimization", linearity="nonlinear", variables="discrete"),
+    physical_role=["compression", "optimal_construction"],
+    structural_features=["input_output", "greedy", "optimal"],
+    domain="information_theory",
+    structural_families=["SourceCoding", "PrefixCode"],
+    discovered_by="Huffman",
+    year_discovered=1952,
+    references=[
+        "Huffman, D. A. (1952). A method for the construction of minimum-redundancy codes. "
+        "Proceedings of the IRE, 40(9), 1098-1101."
+    ],
+    notes="Minimizes expected length sum p_i ell_i over prefix codes; H <= L < H + 1.",
+)
+
+ARITHMETIC_CODING_TAXONOMY = EquationTaxonomy(
+    identifier=ARITHMETIC_CODING,
+    mathematical_form=MathematicalForm(primary="algebraic", linearity="nonlinear", variables="discrete"),
+    physical_role=["compression", "encoding"],
+    structural_features=["input_output", "streaming", "asymptotically_optimal"],
+    domain="information_theory",
+    structural_families=["SourceCoding", "EntropyCoding"],
+    discovered_by="Rissanen & Langdon",
+    year_discovered=1979,
+    references=[
+        "Rissanen, J., & Langdon, G. G. (1979). Arithmetic coding. "
+        "IBM Journal of Research and Development, 23(2), 149-162."
+    ],
+    notes="Maps a message to a nested interval of width Product p(x_k); about -log2 of that in bits.",
+)
+
+RATE_DISTORTION_TAXONOMY = EquationTaxonomy(
+    identifier=RATE_DISTORTION,
+    mathematical_form=MathematicalForm(primary="optimization", linearity="nonlinear", variables="discrete"),
+    physical_role=["information_measure", "tradeoff"],
+    structural_features=["input_output", "asymptotic", "convex"],
+    domain="information_theory",
+    structural_families=["SourceCoding", "LossyCompression"],
+    discovered_by="Shannon",
+    year_discovered=1959,
+    references=[
+        "Shannon, C. E. (1959). Coding theorems for a discrete source with a fidelity criterion. "
+        "IRE National Convention Record, 7(4), 142-163."
+    ],
+    notes="R(D) = min I(X; X-hat) subject to expected distortion <= D; the lossy source coding limit.",
+)
+
+BLAHUT_ARIMOTO_TAXONOMY = EquationTaxonomy(
+    identifier=BLAHUT_ARIMOTO,
+    mathematical_form=MathematicalForm(primary="optimization", linearity="nonlinear", variables="discrete"),
+    physical_role=["numerical_algorithm"],
+    structural_features=["iterative", "alternating_optimization", "convergent"],
+    domain="information_theory",
+    structural_families=["SourceCoding", "LossyCompression"],
+    discovered_by="Blahut; Arimoto",
+    year_discovered=1972,
+    references=[
+        "Blahut, R. E. (1972). Computation of channel capacity and rate-distortion functions. "
+        "IEEE Transactions on Information Theory, 18(4), 460-473.",
+        "Arimoto, S. (1972). An algorithm for computing the capacity of arbitrary discrete memoryless channels. "
+        "IEEE Transactions on Information Theory, 18(1), 14-20.",
+    ],
+    notes="Alternating maximization/minimization computes channel capacity and rate-distortion points.",
+)
+
+
+# ============================================================================
+# Source coding relations
+# ============================================================================
+
+KRAFT_PREREQUISITE_HUFFMAN = Relation(
+    source=KRAFT_INEQUALITY,
+    target=HUFFMAN_CODING,
+    relationship=RelationshipType(
+        kind=RelationshipKind.PREREQUISITE,
+        definition="Huffman coding minimizes expected length over exactly the length vectors that satisfy Kraft.",
+        strength=RelationshipStrength.STRUCTURAL,
+    ),
+    normalized_form_source=r"\sum_i D^{-\ell_i} \le 1",
+    normalized_form_target=r"\min_{\ell} \sum_i p_i \ell_i \quad \text{s.t.} \quad \sum_i D^{-\ell_i} \le 1",
+)
+
+HUFFMAN_SHARED_STRUCTURE_ARITHMETIC = Relation(
+    source=HUFFMAN_CODING,
+    target=ARITHMETIC_CODING,
+    relationship=RelationshipType(
+        kind=RelationshipKind.SHARED_STRUCTURE,
+        definition="Both are lossless entropy codes: Huffman assigns one codeword per symbol, arithmetic coding one interval per message.",
+        strength=RelationshipStrength.STRUCTURAL,
+    ),
+    parameter_mapping={
+        "average_length": ParameterMapping(
+            source_param=r"L = \sum_i p_i \ell_i",
+            target_param=r"\lceil -\log_2 \prod_k p(x_k) \rceil",
+            source_name="expected code length",
+            target_name="message code length",
+            interpretation="Huffman's length is per symbol; arithmetic coding's is per message and approaches its self-information.",
+        ),
+    },
+)
+
+RATE_DISTORTION_EXTENDS_SOURCE_CODING = Relation(
+    source=RATE_DISTORTION,
+    target=SOURCE_CODING,
+    relationship=RelationshipType(
+        kind=RelationshipKind.SHARED_STRUCTURE,
+        definition="Rate-distortion is source coding with a fidelity criterion: the lossless entropy bound is the D = 0 case.",
+        strength=RelationshipStrength.STRUCTURAL,
+    ),
+    normalized_form_source=r"R(D) = \min_{p(\hat{x}|x): \mathbb{E}[d] \le D} I(X;\hat{X})",
+    normalized_form_target=r"H(X) = \min_{p(\hat{x}|x): \mathbb{E}[d] = 0} I(X;\hat{X})",
+)
+
+BLAHUT_ARIMOTO_COMPUTES_RATE_DISTORTION = Relation(
+    source=BLAHUT_ARIMOTO,
+    target=RATE_DISTORTION,
+    relationship=RelationshipType(
+        kind=RelationshipKind.APPLICATION,
+        definition="The Blahut-Arimoto fixed point evaluates points on the R(D) curve by alternating optimization.",
+        strength=RelationshipStrength.STRUCTURAL,
+    ),
+    normalized_form_source=r"q_{t+1}(\hat{x}|x) \propto q_t(\hat{x}) e^{-s d(x,\hat{x})}",
+    normalized_form_target=r"R(D) = \min_{p(\hat{x}|x): \mathbb{E}[d] \le D} I(X;\hat{X})",
+)
+
+SOURCE_CODING_RELATIONS = [
+    KRAFT_PREREQUISITE_HUFFMAN,
+    HUFFMAN_SHARED_STRUCTURE_ARITHMETIC,
+    RATE_DISTORTION_EXTENDS_SOURCE_CODING,
+    BLAHUT_ARIMOTO_COMPUTES_RATE_DISTORTION,
+]
+
+SOURCE_CODING_TAXONOMIES = {
+    taxonomy.identifier.full_id(): taxonomy
+    for taxonomy in (
+        SOURCE_CODING_TAXONOMY,
+        KRAFT_INEQUALITY_TAXONOMY,
+        HUFFMAN_CODING_TAXONOMY,
+        ARITHMETIC_CODING_TAXONOMY,
+        RATE_DISTORTION_TAXONOMY,
+        BLAHUT_ARIMOTO_TAXONOMY,
+    )
+}
+
+# Record each relation on both endpoints so lookup works from either side.
+for _source_relation in SOURCE_CODING_RELATIONS:
+    SOURCE_CODING_TAXONOMIES[_source_relation.source.full_id()].relations.append(_source_relation)
+    SOURCE_CODING_TAXONOMIES[_source_relation.target.full_id()].relations.append(_source_relation)
