@@ -3,6 +3,7 @@
 # Importing each topic module runs its @equation decorators, which fill the registry.
 # The biochemistry and quantum modules fill it from math-trace catalog snapshots instead of decorators.
 from . import biochemistry, quantum  # noqa: F401
+from .attention import AttentionEquations
 from .autoencoders import AutoencoderEquations
 from .bert import BERTEquations
 from .diffusion import DiffusionEquations
@@ -12,6 +13,7 @@ from .optimizers import OptimizerEquations
 from .regularization import RegularizationEquations
 
 __all__ = [
+    "AttentionEquations",
     "AutoencoderEquations",
     "BERTEquations",
     "OptimizerEquations",

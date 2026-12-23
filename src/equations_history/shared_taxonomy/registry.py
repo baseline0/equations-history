@@ -1,6 +1,7 @@
 """Registry: central lookup for equation taxonomies and relationships."""
 
 from .examples import (
+    ATTENTION_TAXONOMIES,
     MECHANICAL_OSCILLATOR,
     MECHANICAL_OSCILLATOR_TAXONOMY,
     RLC_CIRCUIT,
@@ -12,6 +13,7 @@ from .models import EquationTaxonomy, Relation, TaxonomyIdentifier
 EQUATION_REGISTRY: dict[str, EquationTaxonomy] = {
     MECHANICAL_OSCILLATOR.full_id(): MECHANICAL_OSCILLATOR_TAXONOMY,
     RLC_CIRCUIT.full_id(): RLC_CIRCUIT_TAXONOMY,
+    **ATTENTION_TAXONOMIES,
 }
 
 

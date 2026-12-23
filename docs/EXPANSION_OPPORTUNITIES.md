@@ -102,10 +102,27 @@ This document catalogs high-value topics to add to equations-history, with curat
 - [ ] **Flow-based Models** — Change of variables formula
 
 #### Modern Architecture Components
-- [ ] **Attention Bias** — Relative position embeddings (ALiBi, rotary embeddings)
+- [x] **Attention Bias** — Relative position embeddings (ALiBi, rotary embeddings)
 - [ ] **Gated Linear Unit (GLU)** — σ(Wxg) ⊙ (Wxf)
-- [ ] **Query-Key-Value Projections** — Modern attention variants
-- [ ] **RoPE (Rotary Position Embeddings)** — Efficient position encoding
+- [x] **Query-Key-Value Projections** — Modern attention variants
+- [x] **RoPE (Rotary Position Embeddings)** — Efficient position encoding
+
+#### Attention Variants (shipped as the `attention` topic)
+**Why:** modern architectures (Llama, Mistral, PaLM, T5) are built from these
+modifications of the original Transformer attention.
+
+- [x] **QKV Projections** — Q = XW_Q, K = XW_K, V = XW_V
+- [x] **Relative Position Bias** — learned bias per clipped relative distance
+- [x] **ALiBi** — linear distance penalty with geometric head slopes
+- [x] **RoPE** — pairwise rotation by position times a geometric frequency
+- [x] **Multi-Query Attention** — all query heads share one K/V head
+- [x] **Grouped-Query Attention** — groups of query heads share a K/V head
+- [x] **Online Softmax** — single-pass max/normalizer/accumulator (FlashAttention)
+
+**Cross-links to ML:**
+- KV-cache size drives inference memory and latency (MQA, GQA)
+- RoPE and ALiBi determine length extrapolation in long-context models
+- Online softmax is the numerical core of FlashAttention
 
 ---
 
@@ -164,8 +181,11 @@ class TopicEquations:
 
 - ✅ **Autoencoders** (7 equations)
 - ✅ **BERT** (7 equations)
+- ✅ **Entropy & Information Theory** (6 equations)
+- ✅ **Optimizers, Regularization, Loss Functions, Diffusion** (6-7 equations each)
+- ✅ **Attention Variants** (7 equations)
 - ✅ **Mechanical ↔ RLC Equivalence** (Lean proofs)
-- ⏳ **Next Phase:** Information Theory fundamentals
+- ⏳ **Next Phase:** source coding and channel capacity
 
 ---
 
@@ -176,6 +196,18 @@ class TopicEquations:
 3. **Devlin, J., et al.** (2018). BERT: Pre-training of deep bidirectional transformers. arXiv:1810.04805.
 4. **David Backus (NYU Stern).** Cover & Thomas Summary. https://pages.stern.nyu.edu/~dbackus/BCZ/entropy/
 
+### Attention Variants
+
+5. **Vaswani, A., Shazeer, N., Parmar, N., et al.** (2017). Attention is All You Need. NeurIPS. arXiv:1706.03762.
+6. **Shaw, P., Uszkoreit, J., & Vaswani, A.** (2018). Self-Attention with Relative Position Representations. NAACL. arXiv:1803.02155.
+7. **Raffel, C., et al.** (2020). Exploring the Limits of Transfer Learning with a Unified Text-to-Text Transformer. JMLR. arXiv:1910.10683.
+8. **Shazeer, N.** (2019). Fast Transformer Decoding: One Write-Head is All You Need. arXiv:1911.02150.
+9. **Press, O., Smith, N. A., & Lewis, M.** (2021). Train Short, Test Long. ICLR 2022. arXiv:2108.12409.
+10. **Su, J., et al.** (2021). RoFormer: Enhanced Transformer with Rotary Position Embedding. arXiv:2104.09864.
+11. **Milakov, M., & Gimelshein, N.** (2018). Online normalizer calculation for softmax. arXiv:1805.02867.
+12. **Dao, T., et al.** (2022). FlashAttention. NeurIPS. arXiv:2205.14135.
+13. **Ainslie, J., et al.** (2023). GQA: Training Generalized Multi-Query Transformer Models from Multi-Head Checkpoints. EMNLP. arXiv:2305.13245.
+
 ---
 
-**Last updated:** 2026-09-21
+**Last updated:** 2026-12-23

@@ -5,6 +5,7 @@ Commands mirror the equation structure:
   learn autoencoder --explain    # Show all equations + narrative
   learn autoencoder encoder      # Show just encoder equation
   learn bert attention           # Show BERT attention mechanism
+  learn attention                # List all modern attention variant equations
   learn optimizers               # List all optimizer equations
   learn regularization           # List all regularization equations
   learn loss-functions           # List all loss function equations
@@ -73,6 +74,20 @@ TOPIC_CLI: dict[str, TopicCLI] = {
         banner="BERT",
         summary="BERT equations: scaled dot-product attention and masked language modeling.",
         topic_help="Specific equation (attention, mlm, nsp, etc.), or all to list every topic",
+    ),
+    "attention": TopicCLI(
+        command="attention",
+        heading="Attention Variant Equations",
+        banner="ATTENTION VARIANTS",
+        summary=(
+            "Attention variant equations: QKV projections, relative and ALiBi position biases, RoPE, "
+            "multi-query and grouped-query attention, and online softmax."
+        ),
+        topic_help=(
+            "Specific equation (qkv_projections, relative_position_bias, alibi_bias, "
+            "rotary_position_embedding, multi_query_attention, grouped_query_attention, online_softmax), "
+            "or all to list every topic"
+        ),
     ),
     "optimizers": TopicCLI(
         command="optimizers",

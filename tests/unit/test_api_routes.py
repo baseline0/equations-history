@@ -67,3 +67,19 @@ def test_timeline_milestones_report_the_same_year_in_list_and_detail(topic: str,
 
     assert client.get(url).json()[key]["year"] == year
     assert client.get(f"{url}/{key}").json()["year"] == year
+
+
+def test_the_attention_taxonomy_is_served() -> None:
+    """A registered attention taxonomy is reachable and lists its related equations."""
+    response = client.get("/api/taxonomy/deep_learning/attention/rotary_position_embedding")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["domain"] == "deep_learning"
+    assert any(related["target_name"] == "softmax_attention" for related in body["related_equations"])
+
+
+def test_an_unknown_taxonomy_is_a_404() -> None:
+    response = client.get("/api/taxonomy/deep_learning/attention/no_such_equation")
+
+    assert response.status_code == 404

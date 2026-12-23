@@ -124,6 +124,7 @@ class ApiRoute(NamedTuple):
 API_ROUTES: dict[str, ApiRoute] = {
     "autoencoders": ApiRoute(segment="autoencoder", stem="autoencoder", label="autoencoder"),
     "bert": ApiRoute(segment="bert", stem="bert", label="BERT"),
+    "attention": ApiRoute(segment="attention", stem="attention", label="attention variant"),
     "optimizers": ApiRoute(segment="optimizers", stem="optimizer", label="optimizer"),
     "regularization": ApiRoute(segment="regularization", stem="regularization", label="regularization"),
     "loss_functions": ApiRoute(segment="loss-functions", stem="loss_function", label="loss function"),

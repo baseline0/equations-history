@@ -3,11 +3,18 @@
 import pytest
 
 from equations_history.shared_taxonomy.examples import (
+    ALIBI_BIAS,
+    ATTENTION_TAXONOMIES,
+    GROUPED_QUERY_ATTENTION,
     MECH_RLC_RELATION,
     MECHANICAL_OSCILLATOR,
     MECHANICAL_OSCILLATOR_TAXONOMY,
+    MULTI_QUERY_ATTENTION,
+    RELATIVE_POSITION_BIAS,
     RLC_CIRCUIT,
     RLC_CIRCUIT_TAXONOMY,
+    ROTARY_POSITION_EMBEDDING,
+    SOFTMAX_ATTENTION,
 )
 from equations_history.shared_taxonomy.models import (
     EquationTaxonomy,
@@ -302,3 +309,39 @@ class TestPrerequisiteAndApplicationKinds:
         """Misspelled or unknown kinds fail at the boundary instead of falling through."""
         with pytest.raises(ValueError):
             self._relation_with_kind(bad_kind)
+
+
+class TestAttentionTaxonomies:
+    """The attention-variant taxonomies are registered, filterable and related on both endpoints."""
+
+    def test_every_attention_taxonomy_is_registered(self) -> None:
+        for full_id, taxonomy in ATTENTION_TAXONOMIES.items():
+            assert get_equation(taxonomy.identifier) is taxonomy, full_id
+
+    def test_deep_learning_domain_filter_returns_them(self) -> None:
+        registered = {tax.domain + "|" + tax.identifier.full_id() for tax in list_equations_by_domain("deep_learning")}
+        assert registered == {"deep_learning|" + full_id for full_id in ATTENTION_TAXONOMIES}
+
+    @pytest.mark.parametrize(
+        ("source", "target"),
+        [
+            (ROTARY_POSITION_EMBEDDING, SOFTMAX_ATTENTION),
+            (ALIBI_BIAS, RELATIVE_POSITION_BIAS),
+            (GROUPED_QUERY_ATTENTION, MULTI_QUERY_ATTENTION),
+        ],
+    )
+    def test_relations_are_reachable_from_both_endpoints(
+        self, source: TaxonomyIdentifier, target: TaxonomyIdentifier
+    ) -> None:
+        assert target in get_related_equations(source)
+        assert source in get_related_equations(target)
+
+    def test_relation_kinds_cover_the_attention_family(self) -> None:
+        kinds = {
+            relation.relationship.kind for relation in list_all_relations() if relation.source.domain == "deep_learning"
+        }
+        assert kinds == {
+            RelationshipKind.PREREQUISITE,
+            RelationshipKind.APPLICATION,
+            RelationshipKind.SHARED_STRUCTURE,
+        }
