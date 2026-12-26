@@ -10,7 +10,6 @@ from __future__ import annotations
 import contextlib
 import hmac
 import json
-import os
 from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Annotated, Any, cast
@@ -24,6 +23,7 @@ from mcp.server.transport_security import TransportSecuritySettings
 from equations_history.formula_catalog import CatalogError
 from equations_history.mcp_server import build_server
 from equations_history.record_bundle import build_bundle
+from equations_history.settings import Settings
 
 PROBE_PATHS: frozenset[str] = frozenset({"/health", "/healthz", "/ready", "/readyz"})
 SERVICE_NAME = "equations-history"
@@ -46,22 +46,21 @@ def _auth_table(source: str, text: str) -> dict[str, dict[str, Any]]:
     return {token: spec for token, spec in parsed.items() if isinstance(spec, dict)}
 
 
-def load_fleet_auth_table() -> dict[str, dict[str, Any]]:
+def load_fleet_auth_table(settings: Settings | None = None) -> dict[str, dict[str, Any]]:
     """The FLEET_API_KEYS table from the environment, or from FLEET_API_KEYS_FILE.
 
     A source that is set but unreadable or malformed raises AuthConfigError: a broken key
     table must never quietly disable authentication.
     """
-    keys_json = os.environ.get("FLEET_API_KEYS")
-    if keys_json:
-        return _auth_table("FLEET_API_KEYS", keys_json)
-    keys_file = os.environ.get("FLEET_API_KEYS_FILE")
-    if keys_file:
+    cfg = settings or Settings.from_env()
+    if cfg.fleet_api_keys:
+        return _auth_table("FLEET_API_KEYS", cfg.fleet_api_keys)
+    if cfg.fleet_api_keys_file:
         try:
-            text = Path(keys_file).read_text(encoding="utf-8")
+            text = Path(cfg.fleet_api_keys_file).read_text(encoding="utf-8")
         except OSError as error:
-            raise AuthConfigError(f"FLEET_API_KEYS_FILE {keys_file}: cannot read: {error}") from error
-        return _auth_table(f"FLEET_API_KEYS_FILE {keys_file}", text)
+            raise AuthConfigError(f"FLEET_API_KEYS_FILE {cfg.fleet_api_keys_file}: cannot read: {error}") from error
+        return _auth_table(f"FLEET_API_KEYS_FILE {cfg.fleet_api_keys_file}", text)
     return {}
 
 
@@ -72,14 +71,15 @@ def _token_matches(token: str, candidate: str) -> bool:
 
 def check_authorization(auth_header: str) -> tuple[int | None, str]:
     """Check a Bearer token against the fleet key table. Returns (None, "") when authorized."""
-    fleet_key = os.environ.get("FLEET_API_KEY")
-    service_key = os.environ.get("EQUATIONS_HISTORY_API_KEY")
+    cfg = Settings.from_env()
+    fleet_key = cfg.fleet_api_key
+    service_key = cfg.service_api_key
     try:
-        auth_table = load_fleet_auth_table()
+        auth_table = load_fleet_auth_table(cfg)
     except AuthConfigError as error:
         return status.HTTP_503_SERVICE_UNAVAILABLE, f"Service unavailable: authentication is misconfigured ({error})"
     if not fleet_key and not service_key and not auth_table:
-        if os.environ.get("FLEET_REQUIRE_AUTH") == "1":
+        if cfg.require_auth:
             return status.HTTP_503_SERVICE_UNAVAILABLE, "Service unavailable: no authentication is configured"
         return None, ""
     if not auth_header.startswith("Bearer ") or not auth_header[7:].strip():
